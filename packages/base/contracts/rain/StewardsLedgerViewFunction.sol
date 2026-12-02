@@ -50,10 +50,10 @@ contract StewardsLedgerViewFunction {
     }
 
     struct OpenSwipe {
-        uint256 index;
-        uint256 principalOutstanding;
-        uint256 factorRate;
-        uint256 swipePercentage;
+        uint24 index;
+        uint40 principalOutstanding;
+        uint16 factorRate;
+        uint16 swipePercentage;
     }
 
     uint256 merchantCounter;
@@ -145,7 +145,7 @@ contract StewardsLedgerViewFunction {
             uint256 principalPortion = expectedPaymentAmount * 1e18 / _openSwipes[i].factorRate;
 
             if (_repayAmount >= expectedPaymentAmount && _openSwipes[i].principalOutstanding >= principalPortion) {
-                _openSwipes[i].principalOutstanding -= principalPortion;
+                // _openSwipes[i].principalOutstanding -= principalPortion;
                 _repayAmount -= expectedPaymentAmount;
                 principalReduction += principalPortion;
             } else if (_repayAmount >= expectedPaymentAmount && _openSwipes[i].principalOutstanding < principalPortion) {
@@ -160,7 +160,7 @@ contract StewardsLedgerViewFunction {
                 // @audit there is an edge case where the repay amount is less than the expected payment amount but still covers remaining principal
                 uint256 principalAmount = _repayAmount * 1e18 / _openSwipes[i].factorRate;
                 principalReduction += principalAmount;
-                _openSwipes[i].principalOutstanding -= principalAmount;
+                // _openSwipes[i].principalOutstanding -= principalAmount;
                 _repayAmount = 0;
                 break;
             }
@@ -178,7 +178,7 @@ contract StewardsLedgerViewFunction {
             } else {
                 uint256 principalAmount = _repayAmount * 1e18 / _openSwipes[cursor].factorRate;
                 principalReduction += principalAmount;
-                _openSwipes[cursor].principalOutstanding -= principalAmount;
+                // _openSwipes[cursor].principalOutstanding -= principalAmount;
                 _repayAmount = 0;
             }
 
@@ -203,6 +203,7 @@ contract StewardsLedgerViewFunction {
     ) external view returns (uint256) {
         Merchant storage merchant = idToMerchant[_merchantId];
 
+        // @todo need a check if the totalExpectedPaymentAmount is greater than the maximum allowed percentage
         uint256 totalPrincipalRemaining;
         uint256 totalExpectedPaymentAmount;
         for (uint256 i; i < _openSwipes.length; ++i) {
