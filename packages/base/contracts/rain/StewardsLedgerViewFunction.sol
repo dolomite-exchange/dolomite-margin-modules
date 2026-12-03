@@ -32,28 +32,33 @@ contract StewardsLedgerViewFunction {
     // ====================== Constants =======================
     // ========================================================
 
-    bytes32 private constant _FILE = "StewardsLedgerTest";
+    bytes32 private constant _FILE = "StewardsLedgerMemoryTest";
+
+    uint32 public constant BASE = 10_000_000;
 
     struct Merchant {
         uint256 verifiedWeeklyRevenue;
         uint256 maxSpecifiedPercentage;
         uint256 factorForNewSwipes;
-        uint256 principalOutstanding;
+
+        uint256 outstandingPrincipal;
         uint256 totalRepaidAmount;
+        uint256 totalSwipePercentage;
+        // @todo need to store current total swipe percentage
+
+        uint256 numOpenSwipes;
+        bytes32 openSwipesHash;
+
+        bool enabled;
     }
 
     struct Swipe {
-        uint256 amount;
-        uint256 factorRate;
-        uint256 swipePercentage;
-        bool isClosed;
-    }
-
-    struct OpenSwipe {
         uint24 index;
-        uint40 principalOutstanding;
-        uint16 factorRate;
-        uint16 swipePercentage;
+        uint64 amount;
+        uint64 principalOutstanding;
+        uint32 factorRate;
+        uint32 swipePercentage;
+        bool isClosed;
     }
 
     uint256 merchantCounter;
@@ -74,6 +79,7 @@ contract StewardsLedgerViewFunction {
         merchant.verifiedWeeklyRevenue = _verifiedWeeklyRevenue;
         merchant.maxSpecifiedPercentage = _maxSpecifiedPercentage;
         merchant.factorForNewSwipes = _factorForNewSwipes;
+        merchant.enabled = true;
     }
 
     function ownerSetVerifiedWeeklyRevenue(
@@ -90,150 +96,169 @@ contract StewardsLedgerViewFunction {
     // ================== External Functions ==================
     // ========================================================
 
+    // @audit Amounts need to handle decimals
     function authorizeSwipe(uint256 _merchantId, uint256 _amount) external {
+        // @todo needs to check holds and switch this to settlement
         Merchant storage merchant = idToMerchant[_merchantId];
 
         // check outstanding principal + amount < credit limit
         Require.that(
-            merchant.principalOutstanding + _amount <= calculateCreditLimit(_merchantId),
+            merchant.outstandingPrincipal + _amount <= calculateCreditLimit(_merchantId),
             _FILE,
             "Insufficient credit limit"
         );
-        merchant.principalOutstanding += _amount;
+        merchant.outstandingPrincipal += _amount;
 
         // store swipe
         uint256 newSwipePercentage = calculateSwipePercentage(_amount, merchant.factorForNewSwipes, merchant.verifiedWeeklyRevenue);
 
+        // @todo safe casts
         Swipe storage swipe = merchantToSwipes[_merchantId].push();
-        swipe.amount = _amount;
-        swipe.factorRate = merchant.factorForNewSwipes;
-        swipe.swipePercentage = newSwipePercentage;
+        swipe.index = uint24(merchantToSwipes[_merchantId].length - 1);
+        swipe.amount = uint64(_amount);
+        swipe.principalOutstanding = uint64(_amount);
+        swipe.factorRate = uint32(merchant.factorForNewSwipes);
+        swipe.swipePercentage = uint32(newSwipePercentage);
         swipe.isClosed = false;
+
+        // update merchant hash
+        merchant.openSwipesHash = _hashSwipe(merchant.openSwipesHash, _packSwipe(swipe));
+        merchant.totalSwipePercentage += newSwipePercentage;
+        merchant.numOpenSwipes++;
     }
 
-    function executeRepayment(
+    // @todo maybe figure out a way to do this with a cursor and multiple function calls
+    function repay(
         uint256 _merchantId,
-        uint256 _repayAmount,
-        uint256 _principalReduction,
-        uint256[] memory _swipesToClose
-    ) external /* requireSenderIsStewards */ {
-        // amount to reduce merchant principal by and what swipes to close
-        Merchant storage merchant = idToMerchant[_merchantId];
-
-        merchant.principalOutstanding -= _principalReduction;
-        merchant.totalRepaidAmount += _repayAmount;
-
-        Swipe[] storage merchantSwipes = merchantToSwipes[_merchantId];
-        for (uint256 i; i < _swipesToClose.length; ++i) {
-            merchantSwipes[_swipesToClose[i]].isClosed = true;
-        }
-    }
-
-    // @todo need to add a way to partially do this
-    function getRepaymentInputs(
-        uint256 _merchantId,
-        OpenSwipe[] memory _openSwipes,
+        Swipe[] memory _openSwipes,
         uint256 _repayAmount
-    ) external view returns (uint256, OpenSwipe[] memory) {
+    ) external returns (Swipe[] memory) {
         Merchant storage merchant = idToMerchant[_merchantId];
-        uint256 totalPrincipalRemaining; // just for validating the openSwipes array
-        uint256 principalReduction;
+        uint256 totalPrincipalRepaid;
+        uint256 totalFactorRepaid;
+        bytes32 calculatedHash;
 
         // do standard repayments
         for (uint256 i; i < _openSwipes.length; ++i) {
-            uint256 expectedPaymentAmount = merchant.verifiedWeeklyRevenue * _openSwipes[i].swipePercentage / 1e18;
-            uint256 principalPortion = expectedPaymentAmount * 1e18 / _openSwipes[i].factorRate;
+            calculatedHash = _hashSwipe(calculatedHash, _packSwipe(_openSwipes[i]));
+
+            uint256 expectedPaymentAmount = merchant.verifiedWeeklyRevenue * _openSwipes[i].swipePercentage / BASE;
+            uint256 principalPortion = expectedPaymentAmount * BASE / _openSwipes[i].factorRate;
 
             if (_repayAmount >= expectedPaymentAmount && _openSwipes[i].principalOutstanding >= principalPortion) {
-                // _openSwipes[i].principalOutstanding -= principalPortion;
-                _repayAmount -= expectedPaymentAmount;
-                principalReduction += principalPortion;
-            } else if (_repayAmount >= expectedPaymentAmount && _openSwipes[i].principalOutstanding < principalPortion) {
-                uint256 paymentAmount = _openSwipes[i].principalOutstanding * _openSwipes[i].factorRate / 1e18;
+                // expected payment amount and leftover outstanding principal
+                _openSwipes[i].principalOutstanding -= uint64(principalPortion);
+                totalPrincipalRepaid += principalPortion;
+                totalFactorRepaid += expectedPaymentAmount - principalPortion;
 
-                principalReduction += _openSwipes[i].principalOutstanding;
-                _openSwipes[i].principalOutstanding = 0;
+                _repayAmount -= expectedPaymentAmount;
+
+                if (_openSwipes[i].principalOutstanding == 0) {
+                    _openSwipes[i].isClosed = true;
+                    merchantToSwipes[_merchantId][_openSwipes[i].index].isClosed = true;
+                }
+            } else if (_repayAmount >= expectedPaymentAmount && _openSwipes[i].principalOutstanding < principalPortion) {
+                // expected payment amount with leftovers
+                uint256 paymentAmount = _openSwipes[i].principalOutstanding * _openSwipes[i].factorRate / BASE;
+
                 _repayAmount -= paymentAmount;
+                totalPrincipalRepaid += _openSwipes[i].principalOutstanding;
+                totalFactorRepaid += paymentAmount - _openSwipes[i].principalOutstanding;
+                _openSwipes[i].principalOutstanding = 0;
+                _openSwipes[i].isClosed = true;
+                merchantToSwipes[_merchantId][_openSwipes[i].index].isClosed = true;
             } else {
+                // repayAmount left is less than the expectedPaymentAmount. This is an underpayment
                 assert(_repayAmount < expectedPaymentAmount);
 
-                // @audit there is an edge case where the repay amount is less than the expected payment amount but still covers remaining principal
-                uint256 principalAmount = _repayAmount * 1e18 / _openSwipes[i].factorRate;
-                principalReduction += principalAmount;
-                // _openSwipes[i].principalOutstanding -= principalAmount;
-                _repayAmount = 0;
-                break;
+                uint256 principalAmount = _repayAmount * BASE / _openSwipes[i].factorRate;
+                if (principalAmount >= _openSwipes[i].principalOutstanding) {
+                    uint256 paymentAmount = _openSwipes[i].principalOutstanding * _openSwipes[i].factorRate / BASE;
+
+                    _repayAmount -= paymentAmount;
+                    totalPrincipalRepaid += _openSwipes[i].principalOutstanding;
+                    totalFactorRepaid += paymentAmount - _openSwipes[i].principalOutstanding;
+                    _openSwipes[i].principalOutstanding = 0;
+                    _openSwipes[i].isClosed = true;
+                    merchantToSwipes[_merchantId][_openSwipes[i].index].isClosed = true;
+                } else {
+                    totalPrincipalRepaid += principalAmount;
+                    totalFactorRepaid += _repayAmount - principalAmount;
+                    _repayAmount = 0;
+                    _openSwipes[i].principalOutstanding -= uint64(principalAmount);
+                }
             }
         }
 
         // do overpayments
+        // @audit ask about overpayments. Do they ever make a deal? Or is it always by factor rate percentage
         uint256 cursor;
         while (_repayAmount > 0) {
-            uint256 paymentToClose = _openSwipes[cursor].principalOutstanding * _openSwipes[cursor].factorRate / 1e18;
+            uint256 paymentToClose = _openSwipes[cursor].principalOutstanding * _openSwipes[cursor].factorRate / BASE;
 
             if (_repayAmount >= paymentToClose) {
-                principalReduction += _openSwipes[cursor].principalOutstanding;
+                totalPrincipalRepaid += _openSwipes[cursor].principalOutstanding;
+
                 _openSwipes[cursor].principalOutstanding = 0;
+                _openSwipes[cursor].isClosed = true;
+
                 _repayAmount -= paymentToClose;
             } else {
-                uint256 principalAmount = _repayAmount * 1e18 / _openSwipes[cursor].factorRate;
-                principalReduction += principalAmount;
-                // _openSwipes[cursor].principalOutstanding -= principalAmount;
+                uint256 principalAmount = _repayAmount * BASE / _openSwipes[cursor].factorRate;
+                totalPrincipalRepaid += principalAmount;
+                _openSwipes[cursor].principalOutstanding -= uint64(principalAmount);
                 _repayAmount = 0;
             }
 
             cursor++;
         }
 
-        // Do some validations for the openSwipes array
         Require.that(
-            totalPrincipalRemaining == merchant.principalOutstanding,
+            merchant.openSwipesHash == calculatedHash,
             _FILE,
-            "Invalid open swipes principal"
+            "Invalid open swipes"
         );
-        // @todo Maybe add validation for swipePercentage, factor rate, and amount
+        merchant.openSwipesHash = _calculateHash(_openSwipes);
 
-        return (principalReduction, _openSwipes);
+        return _openSwipes;
     }
 
-    // @todo need to add a way to partially do this
-    function getExpectedRepaymentAmount(
-        uint256 _merchantId,
-        OpenSwipe[] memory _openSwipes
-    ) external view returns (uint256) {
-        Merchant storage merchant = idToMerchant[_merchantId];
+    function _packSwipe(Swipe memory _swipe) internal pure returns (uint256) {
+        // Offsets follow the current uint24 / uint64 / uint64 / uint32 / uint32 / bool layout.
+        return uint256(_swipe.index)
+            | (uint256(_swipe.amount) << 24)
+            | (uint256(_swipe.principalOutstanding) << 88)
+            | (uint256(_swipe.factorRate) << 152)
+            | (uint256(_swipe.swipePercentage) << 184)
+            | (uint256(_swipe.isClosed ? 1 : 0) << 216);
+    }
 
-        // @todo need a check if the totalExpectedPaymentAmount is greater than the maximum allowed percentage
-        uint256 totalPrincipalRemaining;
-        uint256 totalExpectedPaymentAmount;
-        for (uint256 i; i < _openSwipes.length; ++i) {
-            totalPrincipalRemaining += _openSwipes[i].principalOutstanding;
-
-            uint256 expectedPaymentAmount = merchant.verifiedWeeklyRevenue * _openSwipes[i].swipePercentage / 1e18;
-
-            // if less remaining than a standard repayment
-            if (expectedPaymentAmount * 1e18 / _openSwipes[i].factorRate > _openSwipes[i].principalOutstanding) {
-                expectedPaymentAmount = _openSwipes[i].principalOutstanding * _openSwipes[i].factorRate / 1e18;
-            }
-
-            totalExpectedPaymentAmount += expectedPaymentAmount;
+    function _hashSwipe(bytes32 _previousHash, uint256 _packedSwipe) internal pure returns (bytes32 result) {
+        // Both words fit in the 64-byte scratch space, so no new memory is allocated.
+        assembly {
+            mstore(0x00, _previousHash)
+            mstore(0x20, _packedSwipe)
+            result := keccak256(0x00, 0x40)
         }
+    }
 
-        Require.that(
-            totalPrincipalRemaining == merchant.principalOutstanding,
-            _FILE,
-            "Invalid open swipes principal"
-        );
-        // @todo Maybe add validation for swipePercentage, factor rate, and amount
-
-        return totalExpectedPaymentAmount;
+    function _calculateHash(Swipe[] memory _swipes) internal pure returns (bytes32 newHash) {
+        uint256 packed;
+        for (uint256 i; i < _swipes.length; ++i) {
+            packed = _packSwipe(_swipes[i]);
+            newHash = _hashSwipe(newHash, packed);
+        }
     }
 
     // ========================================================
     // ===================== View Functions ===================
     // ========================================================
 
-    function calculateCreditLimit(uint256 _merchantId) public returns (uint256) {
+    function getMerchantTotalSwipePercentage(uint256 _merchantId) external view returns (uint256) {
+        return idToMerchant[_merchantId].totalSwipePercentage;
+    }
+
+    function calculateCreditLimit(uint256 _merchantId) internal view returns (uint256) {
         Merchant storage merchant = idToMerchant[_merchantId];
 
         return merchant.verifiedWeeklyRevenue * merchant.maxSpecifiedPercentage * 52 / merchant.factorForNewSwipes;
@@ -243,7 +268,7 @@ contract StewardsLedgerViewFunction {
         uint256 _amount,
         uint256 _factorRate,
         uint256 _verifiedWeeklyRevenue
-    ) public returns (uint256) {
-        return _amount * _factorRate * 52 / _verifiedWeeklyRevenue;
+    ) internal pure returns (uint256) {
+        return _amount * _factorRate / _verifiedWeeklyRevenue / 52;
     }
 }

@@ -47,13 +47,41 @@ interface IStewardsRainAuthRouter is IRouterBase {
     }
 
     struct MerchantAccountState {
-        uint256 merchantLimit;
-        uint256 factorBps; // e.g. 13_000 = 1.30x (10_000 = 1.00x)
+        uint256 verifiedWeeklyRevenue;
+        uint256 maxSpecifiedPercentage;
+        uint256 factorForNewSwipes;
+
         uint256 outstandingPrincipal;
-        uint256 outstandingFactor;
-        uint256 dailySpent;
-        uint256 dailyLimit;
+        uint256 totalRepaidAmount;
+
+        uint256 numOpenSwipes;
+        uint256 openSwipePercentageSum;
+        uint256 weightedFactorRateAmountSum;
+
         bool enabled;
+    }
+
+    struct Swipe {
+        uint256 amount;
+        uint256 factorRate;
+        uint256 swipePercentage;
+        bool isClosed;
+    }
+
+    struct OpenSwipe {
+        uint24 index;
+        uint40 originalAmount;
+        uint40 principalOutstanding;
+        uint16 factorRate;
+        uint16 swipePercentage;
+    }
+
+    struct MerchantRepaymentInfo {
+        uint256 merchantId;
+        uint256 repayAmount;
+        uint256 principalReduction;
+        uint256[] swipesToClose;
+        RepaymentAuthParams authParams;
     }
 
     struct RepaymentAuthParams {
@@ -150,6 +178,25 @@ interface IStewardsRainAuthRouter is IRouterBase {
     error ArrayLengthMismatch();
 
     // ========================================================
+    // ==================== Admin Functions ===================
+    // ========================================================
+
+    function ownerSetVerifiedWeeklyRevenue(
+        uint256 _merchantId,
+        uint256 _verifiedWeeklyRevenue
+    ) external;
+
+    function ownerSetFactorRate(
+        uint256 _merchantId,
+        uint256 _factorRate
+    ) external;
+
+    function ownerSetMaxSpecifiedPercentage(
+        uint256 _merchantId,
+        uint256 _maxSpecifiedPercentage
+    ) external;
+
+    // ========================================================
     // ================== External Functions ==================
     // ========================================================
 
@@ -160,6 +207,8 @@ interface IStewardsRainAuthRouter is IRouterBase {
         uint256 _stewardsVaultAccountNumber
     ) external;
 
+    // checks if current credit limit - holds > amount
+    // places a hold on the funds for the merchant account
     function fundAuth(
         bytes32 _authId,
         uint256 _merchantId,
@@ -167,12 +216,37 @@ interface IStewardsRainAuthRouter is IRouterBase {
         bytes32 _authHash
     ) external returns (AuthStatus status, DeclineReason reason);
 
+    // reduces the hold from the authId and creates a swipe for the final settle amount
+    // if it's a force payment that had no hold, we just create a swipe
+    function settlePayment(
+        bytes32 _authId,
+        uint256 _merchantId,
+        uint256 _settleAmount
+    ) external;
+
+    function repay(
+        MerchantRepaymentInfo[] memory _repayments
+    ) external;
+
     function repayBatch(
         uint256 _batchId,
-        uint256[] calldata _merchantIds,
-        uint256[] calldata _amounts,
-        RepaymentAuthParams calldata _authParams
+        MerchantRepaymentInfo[] memory _repayments
     ) external;
+
+    // ========================================================
+    // ==================== View Functions ====================
+    // ========================================================
+
+    function getRepaymentInputs(
+        uint256 _merchantId,
+        OpenSwipe[] memory _openSwipes,
+        uint256 _repayAmount
+    ) external view returns (uint256, OpenSwipe[] memory);
+
+    function getExpectedRepaymentAmount(
+        uint256 _merchantId,
+        OpenSwipe[] memory _openSwipes
+    ) external view returns (uint256);
 
     function calculateBatchDigest(
         uint256 _batchId,
@@ -181,8 +255,6 @@ interface IStewardsRainAuthRouter is IRouterBase {
     ) external view returns (bytes32);
 
     function getAuthRecord(bytes32 _authId) external view returns (AuthRecord memory);
-
-    function getMerchantAccount(uint256 _merchantId) external view returns (MerchantAccountState memory);
 
     function isRelayer(address _relayer) external view returns (bool);
 
