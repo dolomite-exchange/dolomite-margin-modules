@@ -122,6 +122,11 @@ async function main(): Promise<DryRunOutput<Network.ArbitrumOne>> {
       transactions,
       chainId: network,
       addExecuteImmediatelyTransactions: true,
+      version: '1.0',
+      meta: {
+        txBuilderVersion: '1.16.5',
+        name: __filename,
+      },
     },
     invariants: async () => {
       assertHardhatInvariant(
