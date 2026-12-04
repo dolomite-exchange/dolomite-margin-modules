@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { BigNumber, BigNumberish, utils } from 'ethers';
+import { BigNumber, BigNumberish } from 'ethers';
 import { StewardsLedgerViewFunction, StewardsLedgerViewFunction__factory } from '../../src/types';
 import { createContractWithAbi } from '../../src/utils/dolomite-utils';
 import { revertToSnapshotAndCapture, snapshot } from '../utils';
@@ -37,7 +37,7 @@ describe('StewardsLedgerViewFunction', () => {
     weeklyRevenue: BigNumberish = verifiedWeeklyRevenue,
   ): BigNumber {
     const swipePercentage = BigNumber.from(amount).mul(factorForNewSwipes).div(weeklyRevenue).div(52);
-    // Match the contract's uint24 / uint64 / uint64 / uint32 / uint32 layout; isClosed is zero.
+    // Match the contract's uint24 index / uint64 amount / uint64 principal / uint32 factor / uint32 percentage.
     return BigNumber.from(index)
       .or(BigNumber.from(amount).shl(24))
       .or(BigNumber.from(principalOutstanding).shl(88))
@@ -49,6 +49,24 @@ describe('StewardsLedgerViewFunction', () => {
     it('should authorize a $100 swipe', async () => {
       const res = await ledger.authorizeSwipe(merchantId, 10000);
       expect((await res.wait()).status).to.equal(1);
+    });
+
+    it('should assign increasing indexes independently for each merchant', async () => {
+      await ledger.ownerAddMerchant(verifiedWeeklyRevenue, maxSpecifiedPercentage, factorForNewSwipes);
+      await ledger.authorizeSwipe(merchantId, 100);
+      await ledger.authorizeSwipe(merchantId, 100);
+      await ledger.authorizeSwipe(1, 100);
+
+      const swipes = await ledger.callStatic.repay(merchantId, [createSwipe(0, 100), createSwipe(1, 100)], 0);
+      expect(swipes[0]).to.equal(createSwipe(0, 100));
+      expect(swipes[1]).to.equal(createSwipe(1, 100));
+      const otherMerchantSwipes = await ledger.callStatic.repay(1, [createSwipe(0, 100)], 0);
+      expect(otherMerchantSwipes[0]).to.equal(createSwipe(0, 100));
+
+      await expectThrow(
+        ledger.repay(merchantId, [createSwipe(1, 100), createSwipe(0, 100)], 0),
+        'StewardsLedgerMemoryTest: Invalid open swipes',
+      );
     });
   });
 
@@ -63,13 +81,18 @@ describe('StewardsLedgerViewFunction', () => {
 
       const repayAmount = (await ledger.getMerchantTotalSwipePercentage(merchantId))
         .mul(verifiedWeeklyRevenue).div(base);
+
+      // Standard payments repay 192 cents per swipe; the two-cent excess repays one more cent on swipe zero.
+      const updatedSwipes = openSwipes.map((_, index) => createSwipe(index, swipeAmount, index === 0 ? 9_807 : 9_808));
+      const returnedSwipes = await ledger.callStatic.repay(merchantId, openSwipes, repayAmount);
+      expect(returnedSwipes.length).to.equal(updatedSwipes.length);
+      returnedSwipes.forEach((packed, index) => expect(packed).to.equal(updatedSwipes[index]));
+
       const res = await ledger.repay(merchantId, openSwipes, repayAmount);
       const receipt = await res.wait();
       expect(receipt.status).to.equal(1);
       console.log(`Repayment gas for the 10 $100 swipes at expected payment percentage: ${receipt.gasUsed.toString()}`);
 
-      // Standard payments repay 192 cents per swipe; the two-cent excess repays one more cent on swipe zero.
-      const updatedSwipes = openSwipes.map((_, index) => createSwipe(index, swipeAmount, index === 0 ? 9_807 : 9_808));
       await ledger.callStatic.repay(merchantId, updatedSwipes, 0);
       await expectThrow(ledger.repay(merchantId, openSwipes, 0), 'StewardsLedgerMemoryTest: Invalid open swipes');
     });
@@ -84,7 +107,7 @@ describe('StewardsLedgerViewFunction', () => {
       );
     });
 
-    it('should reject a closed flag or nonzero unused upper bits', async () => {
+    it('should reject nonzero unused upper bits', async () => {
       await ledger.authorizeSwipe(merchantId, 100);
       const packed = createSwipe(0, 100);
       for (const bit of [216, 217, 255]) {
@@ -114,7 +137,7 @@ describe('StewardsLedgerViewFunction', () => {
       await ledger.repay(merchantId, [createSwipe(0, 10_000)], 14_000);
       await ledger.callStatic.repay(merchantId, [], 0);
       await expectThrow(
-        ledger.repay(merchantId, [createSwipe(0, 10_000, 0).or(BigNumber.from(1).shl(216))], 0),
+        ledger.repay(merchantId, [createSwipe(0, 10_000, 0)], 0),
         'StewardsLedgerMemoryTest: Invalid open swipes',
       );
 
@@ -141,6 +164,77 @@ describe('StewardsLedgerViewFunction', () => {
         [createSwipe(0, amount, remainingPrincipal, weeklyRevenue)],
         0,
       );
+    });
+
+    it('integration test', async () => {
+      const swipeAmount = 10_000; // $100 with two decimals.
+      const principalMask = BigNumber.from('0xffffffffffffffff');
+      let nextSwipeIndex = 0;
+      let openSwipes: BigNumber[] = [];
+
+      function getPrincipal(packed: BigNumber): BigNumber {
+        return packed.shr(88).and(principalMask);
+      }
+
+      async function addSwipes(count: number): Promise<void> {
+        for (let i = 0; i < count; i++) {
+          await ledger.authorizeSwipe(merchantId, swipeAmount);
+          openSwipes.push(createSwipe(nextSwipeIndex++, swipeAmount));
+        }
+      }
+
+      async function getStandardRepayment(): Promise<BigNumber> {
+        return (await ledger.getMerchantTotalSwipePercentage(merchantId))
+          .mul(verifiedWeeklyRevenue).div(base);
+      }
+
+      async function repay(amount: BigNumber): Promise<BigNumber[]> {
+        const updatedSwipes = await ledger.callStatic.repay(merchantId, openSwipes, amount);
+        const receipt = await (await ledger.repay(merchantId, openSwipes, amount)).wait();
+        expect(receipt.status).to.equal(1);
+
+        openSwipes = updatedSwipes.filter(packed => !getPrincipal(packed).isZero());
+        await ledger.callStatic.repay(merchantId, openSwipes, 0);
+        return updatedSwipes;
+      }
+
+      // 50 swipes, followed by a standard repayment using the merchant's total percentage.
+      await addSwipes(50);
+      expect(openSwipes.length).to.equal(50);
+      await repay(await getStandardRepayment());
+      expect(openSwipes.length).to.equal(50);
+      openSwipes.forEach(packed => expect(getPrincipal(packed)).to.be.lt(swipeAmount));
+
+      // Add 10 swipes, then cover the standard payments plus the oldest swipe's remaining payoff.
+      await addSwipes(10);
+      expect(openSwipes.length).to.equal(60);
+      const standardRepayment = await getStandardRepayment();
+      const oldestStandardPayment = BigNumber.from(verifiedWeeklyRevenue)
+        .mul(openSwipes[0].shr(184).and(0xffffffff)).div(base);
+      const oldestPrincipalAfterStandard = getPrincipal(openSwipes[0])
+        .sub(oldestStandardPayment.mul(base).div(factorForNewSwipes));
+      const overpayment = standardRepayment
+        .add(oldestPrincipalAfterStandard.mul(factorForNewSwipes).div(base));
+      expect(overpayment).to.be.gt(standardRepayment);
+
+      const repaidSwipes = await repay(overpayment);
+      const closedSwipes = repaidSwipes.filter(packed => getPrincipal(packed).isZero());
+      expect(closedSwipes.length).to.equal(1);
+      expect(closedSwipes[0].and(0xffffff)).to.equal(0);
+      expect(openSwipes.length).to.equal(59);
+      expect(openSwipes[0].and(0xffffff)).to.equal(1);
+
+      // Add 10 more swipes and make another standard repayment with the updated open-swipes array.
+      await addSwipes(10);
+      expect(openSwipes.length).to.equal(69);
+      expect(openSwipes[openSwipes.length - 1].and(0xffffff)).to.equal(69);
+      const principalBeforeFinalRepayment = openSwipes.map(getPrincipal);
+      await repay(await getStandardRepayment());
+      expect(openSwipes.length).to.equal(69);
+      openSwipes.forEach((packed, i) => {
+        expect(packed.and(0xffffff)).to.equal(i + 1);
+        expect(getPrincipal(packed)).to.be.lt(principalBeforeFinalRepayment[i]);
+      });
     });
 
     it.only('should measure repayment gas for a configurable number of $1 swipes', async () => {
