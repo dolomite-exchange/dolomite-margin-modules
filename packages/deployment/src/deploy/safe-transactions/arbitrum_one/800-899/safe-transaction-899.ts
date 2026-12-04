@@ -78,6 +78,41 @@ async function main(): Promise<DryRunOutput<Network.ArbitrumOne>> {
       'ownerSetUserVaultImplementation',
       [glvTokenVaultImplAddress],
     ),
+    await prettyPrintEncodedDataWithTypeSafety(
+      core,
+      core.glvEcosystem.live,
+      'registry',
+      'ownerSetGlvRouter',
+      [core.glvEcosystem.glvRouter.address],
+    ),
+    await prettyPrintEncodedDataWithTypeSafety(
+      core,
+      core.glvEcosystem.live,
+      'registry',
+      'ownerSetGlvReader',
+      [core.glvEcosystem.glvReader.address],
+    ),
+    await prettyPrintEncodedDataWithTypeSafety(
+      core,
+      core.glvEcosystem.live,
+      'registry',
+      'ownerSetGlvHandler',
+      [core.glvEcosystem.glvHandler.address],
+    ),
+    await prettyPrintEncodedDataWithTypeSafety(
+      core,
+      core.gmxV2Ecosystem.live,
+      'registry',
+      'ownerSetGmxExchangeRouter',
+      [core.gmxV2Ecosystem.gmxExchangeRouter.address],
+    ),
+    await prettyPrintEncodedDataWithTypeSafety(
+      core,
+      core.gmxV2Ecosystem.live,
+      'registry',
+      'ownerSetGmxReader',
+      [core.gmxV2Ecosystem.gmxReader.address],
+    ),
   );
 
   return {
