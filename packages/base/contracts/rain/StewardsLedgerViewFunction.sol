@@ -44,7 +44,6 @@ contract StewardsLedgerViewFunction {
         uint256 outstandingPrincipal;
         uint256 totalRepaidAmount;
         uint256 totalSwipePercentage;
-        // @todo need to store current total swipe percentage
 
         uint256 numOpenSwipes;
         bytes32 openSwipesHash;
@@ -119,7 +118,6 @@ contract StewardsLedgerViewFunction {
         swipe.principalOutstanding = uint64(_amount);
         swipe.factorRate = uint32(merchant.factorForNewSwipes);
         swipe.swipePercentage = uint32(newSwipePercentage);
-        swipe.isClosed = false;
 
         // update merchant hash
         merchant.openSwipesHash = _hashSwipe(merchant.openSwipesHash, _packSwipe(swipe));
@@ -132,61 +130,59 @@ contract StewardsLedgerViewFunction {
         uint256 _merchantId,
         Swipe[] memory _openSwipes,
         uint256 _repayAmount
-    ) external returns (Swipe[] memory) {
+    ) external {
         Merchant storage merchant = idToMerchant[_merchantId];
+        uint256 verifiedWeeklyRevenue = merchant.verifiedWeeklyRevenue;
+
         uint256 totalPrincipalRepaid;
         uint256 totalFactorRepaid;
         bytes32 calculatedHash;
 
         // do standard repayments
-        for (uint256 i; i < _openSwipes.length; ++i) {
-            calculatedHash = _hashSwipe(calculatedHash, _packSwipe(_openSwipes[i]));
+        for (uint256 i; i < _openSwipes.length;) {
+            Swipe memory swipe = _openSwipes[i];
+            calculatedHash = _hashSwipe(calculatedHash, _packSwipe(swipe));
 
-            uint256 expectedPaymentAmount = merchant.verifiedWeeklyRevenue * _openSwipes[i].swipePercentage / BASE;
-            uint256 principalPortion = expectedPaymentAmount * BASE / _openSwipes[i].factorRate;
+            uint256 expectedPaymentAmount = verifiedWeeklyRevenue * swipe.swipePercentage / BASE;
+            uint256 principalPortion = expectedPaymentAmount * BASE / swipe.factorRate;
 
-            if (_repayAmount >= expectedPaymentAmount && _openSwipes[i].principalOutstanding >= principalPortion) {
+            if (_repayAmount >= expectedPaymentAmount && swipe.principalOutstanding >= principalPortion) {
                 // expected payment amount and leftover outstanding principal
-                _openSwipes[i].principalOutstanding -= uint64(principalPortion);
+                swipe.principalOutstanding -= uint64(principalPortion);
                 totalPrincipalRepaid += principalPortion;
                 totalFactorRepaid += expectedPaymentAmount - principalPortion;
 
                 _repayAmount -= expectedPaymentAmount;
-
-                if (_openSwipes[i].principalOutstanding == 0) {
-                    _openSwipes[i].isClosed = true;
-                    merchantToSwipes[_merchantId][_openSwipes[i].index].isClosed = true;
-                }
-            } else if (_repayAmount >= expectedPaymentAmount && _openSwipes[i].principalOutstanding < principalPortion) {
+            } else if (_repayAmount >= expectedPaymentAmount && swipe.principalOutstanding < principalPortion) {
                 // expected payment amount with leftovers
-                uint256 paymentAmount = _openSwipes[i].principalOutstanding * _openSwipes[i].factorRate / BASE;
+                uint256 paymentAmount = swipe.principalOutstanding * swipe.factorRate / BASE;
 
                 _repayAmount -= paymentAmount;
-                totalPrincipalRepaid += _openSwipes[i].principalOutstanding;
-                totalFactorRepaid += paymentAmount - _openSwipes[i].principalOutstanding;
-                _openSwipes[i].principalOutstanding = 0;
-                _openSwipes[i].isClosed = true;
-                merchantToSwipes[_merchantId][_openSwipes[i].index].isClosed = true;
+                totalPrincipalRepaid += swipe.principalOutstanding;
+                totalFactorRepaid += paymentAmount - swipe.principalOutstanding;
+                swipe.principalOutstanding = 0;
             } else {
                 // repayAmount left is less than the expectedPaymentAmount. This is an underpayment
                 assert(_repayAmount < expectedPaymentAmount);
 
-                uint256 principalAmount = _repayAmount * BASE / _openSwipes[i].factorRate;
-                if (principalAmount >= _openSwipes[i].principalOutstanding) {
-                    uint256 paymentAmount = _openSwipes[i].principalOutstanding * _openSwipes[i].factorRate / BASE;
+                uint256 principalAmount = _repayAmount * BASE / swipe.factorRate;
+                if (principalAmount >= swipe.principalOutstanding) {
+                    uint256 paymentAmount = swipe.principalOutstanding * swipe.factorRate / BASE;
 
                     _repayAmount -= paymentAmount;
-                    totalPrincipalRepaid += _openSwipes[i].principalOutstanding;
-                    totalFactorRepaid += paymentAmount - _openSwipes[i].principalOutstanding;
-                    _openSwipes[i].principalOutstanding = 0;
-                    _openSwipes[i].isClosed = true;
-                    merchantToSwipes[_merchantId][_openSwipes[i].index].isClosed = true;
+                    totalPrincipalRepaid += swipe.principalOutstanding;
+                    totalFactorRepaid += paymentAmount - swipe.principalOutstanding;
+                    swipe.principalOutstanding = 0;
                 } else {
                     totalPrincipalRepaid += principalAmount;
                     totalFactorRepaid += _repayAmount - principalAmount;
                     _repayAmount = 0;
-                    _openSwipes[i].principalOutstanding -= uint64(principalAmount);
+                    swipe.principalOutstanding -= uint64(principalAmount);
                 }
+            }
+
+            unchecked {
+                ++i;
             }
         }
 
@@ -200,7 +196,6 @@ contract StewardsLedgerViewFunction {
                 totalPrincipalRepaid += _openSwipes[cursor].principalOutstanding;
 
                 _openSwipes[cursor].principalOutstanding = 0;
-                _openSwipes[cursor].isClosed = true;
 
                 _repayAmount -= paymentToClose;
             } else {
@@ -219,8 +214,6 @@ contract StewardsLedgerViewFunction {
             "Invalid open swipes"
         );
         merchant.openSwipesHash = _calculateHash(_openSwipes);
-
-        return _openSwipes;
     }
 
     function _packSwipe(Swipe memory _swipe) internal pure returns (uint256) {

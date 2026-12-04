@@ -74,7 +74,7 @@ describe('StewardsLedgerViewFunction', () => {
     });
 
     it.only('should measure repayment gas for a configurable number of $1 swipes', async () => {
-      const numberOfSwipes = 5000; // Change this to test gas; the current credit limit allows 1–9,285.
+      const numberOfSwipes = 150; // Change this to test gas; the current credit limit allows 1–9,285.
       const swipeAmount = 100;
       const openSwipes: StewardsLedgerViewFunction.SwipeStruct[] = [];
       for (let i = 0; i < numberOfSwipes; i++) {
