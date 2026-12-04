@@ -1493,12 +1493,20 @@ export const GLV_DEPOSIT_HANDLER_V22C_MAP: Record<Network.ArbitrumOne, string> =
   [Network.ArbitrumOne]: '0xE092bFd05186546fDEAC888f5bCC2c42406d026d',
 };
 
+export const GLV_DEPOSIT_HANDLER_V221_MAP: Record<Network.ArbitrumOne, string> = {
+  [Network.ArbitrumOne]: '0x118510dD4bbB6a18863EfAA1867D4a7Ae3756c8d',
+};
+
 export const GLV_WITHDRAWAL_HANDLER_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0x1EEA01a3592b8943737977b93ed24be7842D2427',
 };
 
 export const GLV_WITHDRAWAL_HANDLER_V22C_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0x45048c62528a6A66FA5CC8D2b25b918701F0FAAA',
+};
+
+export const GLV_WITHDRAWAL_HANDLER_V221_MAP: Record<Network.ArbitrumOne, string> = {
+  [Network.ArbitrumOne]: '0xfa297c078F023401d98236cC4827F660F5197c90',
 };
 
 export const GLV_HANDLER_MAP: Record<Network.ArbitrumOne, string> = {
@@ -1517,12 +1525,20 @@ export const GLV_READER_V22C_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0x85fcBD684D08053f1efAB302dCb04F22E20E65B1',
 };
 
+export const GLV_READER_V221_MAP: Record<Network.ArbitrumOne, string> = {
+  [Network.ArbitrumOne]: '0x51fe0b7919e1208a717E9B16a097C1C3D70eFbf6',
+};
+
 export const GLV_ROUTER_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0x7EAdEE2ca1b4D06a0d82fDF03D715550c26AA12F',
 };
 
 export const GLV_ROUTER_V22C_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0x167540D2DFF14120365CfDDF2F86e3045D4fa712',
+};
+
+export const GLV_ROUTER_V221_MAP: Record<Network.ArbitrumOne, string> = {
+  [Network.ArbitrumOne]: '0x321EB66dD95ad33715ee615AAb8dAC6394E7b3F9',
 };
 
 export const GLV_VAULT_MAP: Record<Network.ArbitrumOne, string> = {
@@ -1549,6 +1565,10 @@ export const GMX_DEPOSIT_HANDLER_V22C_MAP: Record<Network.ArbitrumOne, string> =
   [Network.ArbitrumOne]: '0x2c60a1890E24a727ccF504A9dA9912ace58b2EAD',
 };
 
+export const GMX_DEPOSIT_HANDLER_V221_MAP: Record<Network.ArbitrumOne, string> = {
+  [Network.ArbitrumOne]: '0x5CCD0b91Cfe6B0FBA1c98290dc39E71ff806d9bF',
+};
+
 export const GMX_DEPOSIT_VAULT_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0xF89e77e8Dc11691C9e8757e84aaFbCD8A67d7A55',
 };
@@ -1563,6 +1583,10 @@ export const GMX_EXCHANGE_ROUTER_MAP: Record<Network.ArbitrumOne, string> = {
 
 export const GMX_EXCHANGE_ROUTER_V22C_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0x7dE39FF2e232A2203196788d37e234cF8F1b83f1',
+};
+
+export const GMX_EXCHANGE_ROUTER_V221_MAP: Record<Network.ArbitrumOne, string> = {
+  [Network.ArbitrumOne]: '0x6776c2b52179BC737193DE3bc75262681006AA27',
 };
 
 export const GMX_EXECUTOR_MAP: Record<Network.ArbitrumOne, string> = {
@@ -1773,6 +1797,10 @@ export const GMX_READER_V22C_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0xfA26cBb46e2614609406de08CA1Dc7f70a684184',
 };
 
+export const GMX_READER_V221_MAP: Record<Network.ArbitrumOne, string> = {
+  [Network.ArbitrumOne]: '0xAda708aFf0f1D784D28cd8Ff4d6D977fF9599e5D',
+};
+
 export const GMX_ROUTER_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0x7452c558d45f8afC8c83dAe62C3f8A5BE19c71f6',
 };
@@ -1791,6 +1819,10 @@ export const GMX_WITHDRAWAL_HANDLER_V2_MAP: Record<Network.ArbitrumOne, string> 
 
 export const GMX_WITHDRAWAL_HANDLER_V22C_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0xB25dDF7dE751e5c8bFa85c815d1b379732cF4925',
+};
+
+export const GMX_WITHDRAWAL_HANDLER_V221_MAP: Record<Network.ArbitrumOne, string> = {
+  [Network.ArbitrumOne]: '0xe93fA5956199d1e395885AB10BBE45b0Bd04F0F2',
 };
 
 export const GMX_WITHDRAWAL_VAULT_MAP: Record<Network.ArbitrumOne, string> = {
