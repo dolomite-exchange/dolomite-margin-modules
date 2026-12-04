@@ -36,6 +36,9 @@ contract StewardsLedgerViewFunction {
 
     uint32 public constant BASE = 10_000_000;
 
+    uint256 private constant _PRINCIPAL_MASK = uint256(type(uint64).max) << 88;
+    uint256 private constant _CLOSED_MASK = uint256(1) << 216;
+
     struct Merchant {
         uint256 verifiedWeeklyRevenue;
         uint256 maxSpecifiedPercentage;
@@ -128,9 +131,9 @@ contract StewardsLedgerViewFunction {
     // @todo maybe figure out a way to do this with a cursor and multiple function calls
     function repay(
         uint256 _merchantId,
-        Swipe[] memory _openSwipes,
+        uint256[] memory _openSwipes,
         uint256 _repayAmount
-    ) external {
+    ) external returns (uint256[] memory) {
         Merchant storage merchant = idToMerchant[_merchantId];
         uint256 verifiedWeeklyRevenue = merchant.verifiedWeeklyRevenue;
 
@@ -140,47 +143,60 @@ contract StewardsLedgerViewFunction {
 
         // do standard repayments
         for (uint256 i; i < _openSwipes.length;) {
-            Swipe memory swipe = _openSwipes[i];
-            calculatedHash = _hashSwipe(calculatedHash, _packSwipe(swipe));
+            uint256 packed = _openSwipes[i];
+            // Open swipes have a zero closed flag and zero unused upper bits.
+            Require.that(packed >> 216 == 0, _FILE, "Invalid open swipes");
+            calculatedHash = _hashSwipe(calculatedHash, packed);
 
-            uint256 expectedPaymentAmount = verifiedWeeklyRevenue * swipe.swipePercentage / BASE;
-            uint256 principalPortion = expectedPaymentAmount * BASE / swipe.factorRate;
+            // Continue hashing the entire input after the payment is exhausted.
+            if (_repayAmount == 0) {
+                unchecked {
+                    ++i;
+                }
+                continue;
+            }
 
-            if (_repayAmount >= expectedPaymentAmount && swipe.principalOutstanding >= principalPortion) {
+            uint256 principalOutstanding = uint64(packed >> 88);
+            uint256 factorRate = uint32(packed >> 152);
+            uint256 expectedPaymentAmount = verifiedWeeklyRevenue * uint32(packed >> 184) / BASE;
+            uint256 principalPortion = expectedPaymentAmount * BASE / factorRate;
+
+            if (_repayAmount >= expectedPaymentAmount && principalOutstanding >= principalPortion) {
                 // expected payment amount and leftover outstanding principal
-                swipe.principalOutstanding -= uint64(principalPortion);
+                principalOutstanding -= principalPortion;
                 totalPrincipalRepaid += principalPortion;
                 totalFactorRepaid += expectedPaymentAmount - principalPortion;
 
                 _repayAmount -= expectedPaymentAmount;
-            } else if (_repayAmount >= expectedPaymentAmount && swipe.principalOutstanding < principalPortion) {
+            } else if (_repayAmount >= expectedPaymentAmount && principalOutstanding < principalPortion) {
                 // expected payment amount with leftovers
-                uint256 paymentAmount = swipe.principalOutstanding * swipe.factorRate / BASE;
+                uint256 paymentAmount = principalOutstanding * factorRate / BASE;
 
                 _repayAmount -= paymentAmount;
-                totalPrincipalRepaid += swipe.principalOutstanding;
-                totalFactorRepaid += paymentAmount - swipe.principalOutstanding;
-                swipe.principalOutstanding = 0;
+                totalPrincipalRepaid += principalOutstanding;
+                totalFactorRepaid += paymentAmount - principalOutstanding;
+                principalOutstanding = 0;
             } else {
                 // repayAmount left is less than the expectedPaymentAmount. This is an underpayment
                 assert(_repayAmount < expectedPaymentAmount);
 
-                uint256 principalAmount = _repayAmount * BASE / swipe.factorRate;
-                if (principalAmount >= swipe.principalOutstanding) {
-                    uint256 paymentAmount = swipe.principalOutstanding * swipe.factorRate / BASE;
+                uint256 principalAmount = _repayAmount * BASE / factorRate;
+                if (principalAmount >= principalOutstanding) {
+                    uint256 paymentAmount = principalOutstanding * factorRate / BASE;
 
                     _repayAmount -= paymentAmount;
-                    totalPrincipalRepaid += swipe.principalOutstanding;
-                    totalFactorRepaid += paymentAmount - swipe.principalOutstanding;
-                    swipe.principalOutstanding = 0;
+                    totalPrincipalRepaid += principalOutstanding;
+                    totalFactorRepaid += paymentAmount - principalOutstanding;
+                    principalOutstanding = 0;
                 } else {
                     totalPrincipalRepaid += principalAmount;
                     totalFactorRepaid += _repayAmount - principalAmount;
                     _repayAmount = 0;
-                    swipe.principalOutstanding -= uint64(principalAmount);
+                    principalOutstanding -= principalAmount;
                 }
             }
 
+            _openSwipes[i] = _updatePrincipal(packed, uint64(principalOutstanding));
             unchecked {
                 ++i;
             }
@@ -190,21 +206,25 @@ contract StewardsLedgerViewFunction {
         // @audit ask about overpayments. Do they ever make a deal? Or is it always by factor rate percentage
         uint256 cursor;
         while (_repayAmount > 0) {
-            uint256 paymentToClose = _openSwipes[cursor].principalOutstanding * _openSwipes[cursor].factorRate / BASE;
+            uint256 packed = _openSwipes[cursor];
+            uint256 principalOutstanding = uint64(packed >> 88);
+            uint256 factorRate = uint32(packed >> 152);
+            uint256 paymentToClose = principalOutstanding * factorRate / BASE;
 
             if (_repayAmount >= paymentToClose) {
-                totalPrincipalRepaid += _openSwipes[cursor].principalOutstanding;
+                totalPrincipalRepaid += principalOutstanding;
 
-                _openSwipes[cursor].principalOutstanding = 0;
+                principalOutstanding = 0;
 
                 _repayAmount -= paymentToClose;
             } else {
-                uint256 principalAmount = _repayAmount * BASE / _openSwipes[cursor].factorRate;
+                uint256 principalAmount = _repayAmount * BASE / factorRate;
                 totalPrincipalRepaid += principalAmount;
-                _openSwipes[cursor].principalOutstanding -= uint64(principalAmount);
+                principalOutstanding -= principalAmount;
                 _repayAmount = 0;
             }
 
+            _openSwipes[cursor] = _updatePrincipal(packed, uint64(principalOutstanding));
             cursor++;
         }
 
@@ -214,6 +234,14 @@ contract StewardsLedgerViewFunction {
             "Invalid open swipes"
         );
         merchant.openSwipesHash = _calculateHash(_openSwipes);
+
+        return _openSwipes;
+    }
+
+    function _updatePrincipal(uint256 _packed, uint64 _newPrincipal) internal pure returns (uint256) {
+        return (_packed & ~(_PRINCIPAL_MASK | _CLOSED_MASK))
+            | (uint256(_newPrincipal) << 88)
+            | (_newPrincipal == 0 ? _CLOSED_MASK : 0);
     }
 
     function _packSwipe(Swipe memory _swipe) internal pure returns (uint256) {
@@ -235,11 +263,15 @@ contract StewardsLedgerViewFunction {
         }
     }
 
-    function _calculateHash(Swipe[] memory _swipes) internal pure returns (bytes32 newHash) {
-        uint256 packed;
-        for (uint256 i; i < _swipes.length; ++i) {
-            packed = _packSwipe(_swipes[i]);
-            newHash = _hashSwipe(newHash, packed);
+    function _calculateHash(uint256[] memory _swipes) internal pure returns (bytes32 newHash) {
+        for (uint256 i; i < _swipes.length;) {
+            uint256 packed = _swipes[i];
+            if ((packed & _CLOSED_MASK) == 0) {
+                newHash = _hashSwipe(newHash, packed);
+            }
+            unchecked {
+                ++i;
+            }
         }
     }
 
