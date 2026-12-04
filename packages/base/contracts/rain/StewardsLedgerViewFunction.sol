@@ -140,6 +140,7 @@ contract StewardsLedgerViewFunction {
         uint256[] memory _openSwipes,
         uint256 _repayAmount
     ) external returns (uint256[] memory) {
+        // @todo add msg.sender validation
         Merchant storage merchant = idToMerchant[_merchantId];
         uint256 verifiedWeeklyRevenue = merchant.verifiedWeeklyRevenue;
 
