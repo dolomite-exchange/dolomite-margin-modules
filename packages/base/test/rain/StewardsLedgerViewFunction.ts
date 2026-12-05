@@ -1,5 +1,6 @@
+import axios from 'axios';
 import { expect } from 'chai';
-import { BigNumber, BigNumberish } from 'ethers';
+import { BigNumber, BigNumberish, utils } from 'ethers';
 import { StewardsLedgerViewFunction, StewardsLedgerViewFunction__factory } from '../../src/types';
 import { createContractWithAbi } from '../../src/utils/dolomite-utils';
 import { revertToSnapshotAndCapture, snapshot } from '../utils';
@@ -252,7 +253,13 @@ describe('StewardsLedgerViewFunction', () => {
       const res = await ledger.repay(merchantId, openSwipes, repayAmount);
       const receipt = await res.wait();
       expect(receipt.status).to.equal(1);
-      console.log(`${numberOfSwipes} swipes: ${Number(receipt.gasUsed.toString()).toLocaleString('en-US')} gas`);
+      const gasPriceWei = 24_946_896;
+      let wethUsd = 1_546.99; // CoinGecko snapshot, 2026-12-04 20:00 UTC.
+
+      const feeEth = utils.formatEther(receipt.gasUsed.mul(gasPriceWei));
+      const feeUsd = Number(feeEth) * wethUsd;
+      const gasUsed = receipt.gasUsed.toNumber().toLocaleString('en-US');
+      console.log(`${numberOfSwipes} swipes -> ${gasUsed} gas -> $${feeUsd.toFixed(3)}`);
     });
   });
 });
