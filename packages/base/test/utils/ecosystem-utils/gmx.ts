@@ -88,7 +88,6 @@ import {
   GMX_DATASTORE_MAP,
   GMX_DEPOSIT_HANDLER_MAP,
   GMX_DEPOSIT_HANDLER_V221_MAP,
-  GMX_DEPOSIT_HANDLER_V22C_MAP,
   GMX_DEPOSIT_VAULT_MAP,
   GMX_DOGE_USD_MARKET_TOKEN_MAP,
   GMX_DOLO_USD_MARKET_TOKEN_MAP,
@@ -97,7 +96,6 @@ import {
   GMX_ETH_USD_MARKET_TOKEN_MAP,
   GMX_ETHENA_USD_MARKET_TOKEN_MAP,
   GMX_EXCHANGE_ROUTER_V221_MAP,
-  GMX_EXCHANGE_ROUTER_V22C_MAP,
   GMX_EXECUTOR_MAP,
   GMX_GMX_SINGLE_SIDED_MARKET_TOKEN_MAP,
   GMX_GMX_USD_MARKET_TOKEN_MAP,
@@ -114,7 +112,6 @@ import {
   GMX_PEPE_USD_MARKET_TOKEN_MAP,
   GMX_POL_USD_MARKET_TOKEN_MAP,
   GMX_READER_V221_MAP,
-  GMX_READER_V22C_MAP,
   GMX_REWARD_ROUTER_V2_MAP,
   GMX_REWARD_ROUTER_V3_MAP,
   GMX_REWARD_ROUTER_V4_MAP,
@@ -131,7 +128,6 @@ import {
   GMX_WIF_USD_MARKET_TOKEN_MAP,
   GMX_WITHDRAWAL_HANDLER_MAP,
   GMX_WITHDRAWAL_HANDLER_V221_MAP,
-  GMX_WITHDRAWAL_HANDLER_V22C_MAP,
   GMX_WITHDRAWAL_VAULT_MAP,
   GMX_WST_ETH_USD_MARKET_TOKEN_MAP,
   GMX_XRP_USD_MARKET_TOKEN_MAP,
@@ -378,8 +374,8 @@ export async function createGmxEcosystemV2(
     return Promise.reject(`Invalid network, found ${network}`);
   }
 
-  const gmxV2VaultLibraryAddress = getMaxDeploymentVersionAddressByDeploymentKey('GmxV2Library', network);
-  const gmxV2TraderLibraryAddress = getMaxDeploymentVersionAddressByDeploymentKey('GmxV2Library', network);
+  const gmxV2VaultLibraryAddress = getMaxDeploymentVersionAddressByDeploymentKey('GmxV2VaultLibrary', network);
+  const gmxV2TraderLibraryAddress = getMaxDeploymentVersionAddressByDeploymentKey('GmxV2TraderLibrary', network);
   const priceOracleAddress = getMaxDeploymentVersionAddressByDeploymentKey('GmxV2MarketTokenPriceOracle', network);
   const tokenVaultImplementationAddress = getMaxDeploymentVersionAddressByDeploymentKey(
     'GmxV2IsolationModeTokenVaultImplementation',

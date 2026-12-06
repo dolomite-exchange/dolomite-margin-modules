@@ -4932,6 +4932,20 @@
       "isVerified": true
     }
   },
+  "GlvIsolationModeTokenVaultImplementationV11": {
+    "42161": {
+      "address": "0x229Bf0CeB64f5db96a20C46F26dacEE412D699D2",
+      "transaction": "0xd349eee63a49a1bb7b011f014b1118a75c0142cddad96e5733c0175c99e5e8c9",
+      "isVerified": true
+    }
+  },
+  "GlvIsolationModeTokenVaultImplementationV12": {
+    "42161": {
+      "address": "0xbca8D2CCB0671d90a2deD09C4e9A77EB468c7B84",
+      "transaction": "0x45775114047d935af432ebebd1558237af543bcc4db2cf69885c3af9998c88b6",
+      "isVerified": true
+    }
+  },
   "GlvIsolationModeUnwrapperTraderImplementationV2": {
     "42161": {
       "address": "0x997cF88Fea4309F3866cE97D9fB70c8086F079b3",
@@ -4964,6 +4978,20 @@
     "42161": {
       "address": "0x09AF8A549Ce229B596Dfb3355F49fbE7B19C42B8",
       "transaction": "0xa68b348d81191c4ee2c3275fca3acb4b8b720a0de731263f5848f23a412c0938",
+      "isVerified": true
+    }
+  },
+  "GlvIsolationModeUnwrapperTraderImplementationV7": {
+    "42161": {
+      "address": "0x608A76F947E8b48B3Fd4f6Aef7e551b74522f120",
+      "transaction": "0x285f611d3042bf2ae0d81ab959f65a0981c99b77ff74c8055f279498ab7508d3",
+      "isVerified": true
+    }
+  },
+  "GlvIsolationModeUnwrapperTraderImplementationV8": {
+    "42161": {
+      "address": "0x4647Bab321a4FaCFE0339b561a7B0Db2533e4472",
+      "transaction": "0x0151c552f5655b934c20f37b7fc6c12874129d7d3548a417a4c38f6678470f13",
       "isVerified": true
     }
   },
@@ -5002,6 +5030,20 @@
       "isVerified": true
     }
   },
+  "GlvIsolationModeWrapperTraderImplementationV7": {
+    "42161": {
+      "address": "0x1064e5Ce195034B9eD400A1aC4C04F0374E97816",
+      "transaction": "0xf937d16408544a35878f79047dda66553ca11a2e630d27af52c153499c42ee1b",
+      "isVerified": true
+    }
+  },
+  "GlvIsolationModeWrapperTraderImplementationV8": {
+    "42161": {
+      "address": "0xa78d51D643266Cbb3002E1eCB89ECb113cc9d003",
+      "transaction": "0x239ce5b0a7b96c72c66e81e7abdaa828e465559b1f4b03377586e34b433a2000",
+      "isVerified": true
+    }
+  },
   "GlvLibraryV1": {
     "42161": {
       "address": "0x3b51530DbcbFd8666Cc3cD4cC461A7903c8bb175",
@@ -5034,6 +5076,13 @@
     "42161": {
       "address": "0x83296a37a4D769221f325E5e5463b5ac0d297E9f",
       "transaction": "0x31e647a1ab5a3768144008f28f1d070be82b31b20e9e55c707595ed577bcb8f4",
+      "isVerified": true
+    }
+  },
+  "GlvLibraryV6": {
+    "42161": {
+      "address": "0xCfCc7970B939BED5E8979Fa7B5F1323Dd1bE7387",
+      "transaction": "0xdfdece5263ace6c4e93a79443aa9cfb03fda74e4b8bcdbf083f58ac418e9fffe",
       "isVerified": true
     }
   },
