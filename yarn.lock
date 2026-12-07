@@ -536,10 +536,10 @@
     enabled "2.0.x"
     kuler "^2.0.0"
 
-"@dolomite-exchange/dolomite-margin@^0.15.4":
-  version "0.15.4"
-  resolved "https://registry.yarnpkg.com/@dolomite-exchange/dolomite-margin/-/dolomite-margin-0.15.4.tgz#0bf29b30e89bb16296d9bb6d1215ff40916f887b"
-  integrity sha512-17OzG1KcTXHX6SbS6uKXst8PI0YR8suuVGn3tPasl5QipgbMcw9TVxvD+GNfkPYfOteweJuVNExQ6Gnwr7lVBQ==
+"@dolomite-exchange/dolomite-margin@^0.15.5":
+  version "0.15.5"
+  resolved "https://registry.yarnpkg.com/@dolomite-exchange/dolomite-margin/-/dolomite-margin-0.15.5.tgz#2e060a55e0a830cd356d628ff70e8598249a207f"
+  integrity sha512-DF4HXpM9rV6ZTJJB9VxtXDpFNmPLGNviNYvcupU76TLVZ12AyjuBVzayRfUVjTF01YJ7mPvtorhTOAvUpV6SkA==
   dependencies:
     "@openzeppelin/contracts" "^2.5.1"
     "@types/web3" "1.0.18"

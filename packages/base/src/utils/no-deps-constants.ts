@@ -5,6 +5,7 @@ import { GenericTraderParamStruct } from './index';
 
 export enum Network {
   ArbitrumOne = '42161',
+  ArbitrumSepolia = '421614',
   Base = '8453',
   Berachain = '80094',
   Bnb = '56',
@@ -16,6 +17,7 @@ export enum Network {
 }
 
 export type DolomiteV2Network =
+  | Network.ArbitrumSepolia
   | Network.Base
   | Network.Berachain
   | Network.Bnb
@@ -31,6 +33,7 @@ export type DolomiteNetworkNoEthereum = Exclude<DolomiteNetwork, Network.Ethereu
 
 export enum NetworkName {
   ArbitrumOne = 'arbitrum_one',
+  ArbitrumSepolia = 'arbitrum_sepolia',
   Base = 'base',
   Berachain = 'berachain',
   Bnb = 'bnb',
@@ -43,6 +46,7 @@ export enum NetworkName {
 
 export const NETWORK_TO_NETWORK_NAME_MAP: Record<Network, NetworkName> = {
   [Network.ArbitrumOne]: NetworkName.ArbitrumOne,
+  [Network.ArbitrumSepolia]: NetworkName.ArbitrumSepolia,
   [Network.Base]: NetworkName.Base,
   [Network.Berachain]: NetworkName.Berachain,
   [Network.Bnb]: NetworkName.Bnb,
@@ -58,6 +62,7 @@ export const NETWORK_TO_NETWORK_NAME_MAP: Record<Network, NetworkName> = {
  */
 export const NETWORK_TO_SAFE_HASH_NAME_MAP: Record<Network, string | undefined> = {
   [Network.ArbitrumOne]: 'arbitrum',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: 'base',
   [Network.Berachain]: undefined,
   [Network.Bnb]: 'bsc',
@@ -70,6 +75,7 @@ export const NETWORK_TO_SAFE_HASH_NAME_MAP: Record<Network, string | undefined> 
 
 export const NETWORK_TO_MULTI_SEND_MAP: Record<Network, string | undefined> = {
   [Network.ArbitrumOne]: '0x9641d764fc13c8B624c04430C7356C1C7C8102e2',
+  [Network.ArbitrumSepolia]: '0x9641d764fc13c8B624c04430C7356C1C7C8102e2',
   [Network.Base]: '0x9641d764fc13c8B624c04430C7356C1C7C8102e2',
   [Network.Berachain]: '0x9641d764fc13c8B624c04430C7356C1C7C8102e2',
   [Network.Bnb]: '0x9641d764fc13c8B624c04430C7356C1C7C8102e2',
@@ -87,6 +93,7 @@ export const NO_EXPIRY = BigNumber.from('0');
 
 export const NETWORK_TO_DEFAULT_BLOCK_NUMBER_MAP: Record<Network, number> = {
   [Network.ArbitrumOne]: 221_467_300,
+  [Network.ArbitrumSepolia]: 0, // TODO:
   [Network.Base]: 10_050_058,
   [Network.Berachain]: 160822,
   [Network.Bnb]: 0, // TODO:

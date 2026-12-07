@@ -32,6 +32,7 @@
     "deploy:tokenomics-ecosystem": "ts-node src/deploy/ecosystems/execute-ecosystem-deployment.ts tokenomics",
     "deploy:zap-ecosystem": "ts-node src/deploy/ecosystems/execute-ecosystem-deployment.ts zap",
     "execute:arbitrum": "NETWORK=arbitrum_one ts-node src/deploy/safe-transactions/execute-safe-transaction.ts",
+    "execute:arbitrum-sepolia": "NETWORK=arbitrum_sepolia ts-node src/deploy/safe-transactions/execute-safe-transaction.ts",
     "execute:base": "NETWORK=base ts-node src/deploy/safe-transactions/execute-safe-transaction.ts",
     "execute:berachain": "NETWORK=berachain ts-node src/deploy/safe-transactions/execute-safe-transaction.ts",
     "execute:bnb": "NETWORK=bnb ts-node src/deploy/safe-transactions/execute-safe-transaction.ts",

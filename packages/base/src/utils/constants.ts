@@ -43,6 +43,7 @@ const SUBGRAPH_BASE_URL = 'https://subgraph.api.dolomite.io/api/public/1301d2d1-
 const SUBGRAPH_VERSION = 'latest/gn';
 export const SUBGRAPH_URL_MAP: Record<DolomiteNetwork, string> = {
   [Network.ArbitrumOne]: `${SUBGRAPH_BASE_URL}/subgraphs/dolomite-arbitrum/${SUBGRAPH_VERSION}`,
+  [Network.ArbitrumSepolia]: '',
   [Network.Base]: `${SUBGRAPH_BASE_URL}/subgraphs/dolomite-base/${SUBGRAPH_VERSION}`,
   [Network.Berachain]: '',
   [Network.Bnb]: '',
@@ -108,6 +109,7 @@ export const CHAINLINK_AUTOMATION_REGISTRY_MAP: Record<Network.ArbitrumOne | Net
 
 export const CHAINLINK_PRICE_ORACLE_V1_MAP: Record<DolomiteNetwork, string> = {
   [Network.ArbitrumOne]: CoreDeployments.ChainlinkPriceOracleV1[Network.ArbitrumOne].address,
+  [Network.ArbitrumSepolia]: CoreDeployments.ChainlinkPriceOracleV1[Network.ArbitrumSepolia].address,
   [Network.Base]: CoreDeployments.ChainlinkPriceOracleV1[Network.Base].address,
   [Network.Berachain]: CoreDeployments.ChainlinkPriceOracleV1[Network.Berachain].address,
   [Network.Bnb]: CoreDeployments.ChainlinkPriceOracleV1[Network.Bnb].address,
@@ -473,6 +475,7 @@ export const DAI_MAP: Record<DolomiteNetwork, TokenWithMarketId | undefined> = {
     address: '0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1',
     marketId: 1,
   },
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: {
     address: '0x50c5725949A6F0c72E6C4a641F24049A917DB0Cb',
     marketId: 1,
@@ -657,6 +660,7 @@ export const LINK_MAP: Record<DolomiteNetwork, TokenWithMarketId | undefined> = 
     address: '0xf97f4df75117a78c1A5a0DBb814Af92458539FB4',
     marketId: 3,
   },
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: {
     address: '0x88Fb150BDc53A65fe94Dea0c9BA0a6dAf8C6e196',
     marketId: 3,
@@ -1033,6 +1037,10 @@ export const USDC_MAP: Record<DolomiteNetwork, TokenWithMarketId> = {
     address: '0xFF970A61A04b1cA14834A43f5dE4533eBDDB5CC8',
     marketId: 2,
   },
+  [Network.ArbitrumSepolia]: {
+    address: 'foo',
+    marketId: 1,
+  },
   [Network.Base]: {
     address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
     marketId: 2,
@@ -1209,6 +1217,10 @@ export const WBNB_MAP: Record<Network.Bnb, TokenWithMarketId> = {
 export const WETH_MAP: Record<Network, TokenWithMarketId> = {
   [Network.ArbitrumOne]: {
     address: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
+    marketId: 0,
+  },
+  [Network.ArbitrumSepolia]: {
+    address: '0x7aA23c8d31330412424227959D3ffB1F322A98A6',
     marketId: 0,
   },
   [Network.Base]: {
@@ -1399,6 +1411,7 @@ export const DOLO_WBERA_KODIAK_POOL_MAP: Record<Network.Berachain, string> = {
 
 export const DOLOMITE_DAO_GNOSIS_SAFE_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
+  [Network.ArbitrumSepolia]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
   [Network.Base]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
   [Network.Berachain]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
   [Network.Bnb]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
@@ -1411,6 +1424,7 @@ export const DOLOMITE_DAO_GNOSIS_SAFE_MAP: Record<Network, string> = {
 
 export const DOLOMITE_FEE_AGENT_GNOSIS_SAFE_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
+  [Network.ArbitrumSepolia]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
   [Network.Base]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
   [Network.Berachain]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
   [Network.Bnb]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
@@ -1423,6 +1437,7 @@ export const DOLOMITE_FEE_AGENT_GNOSIS_SAFE_MAP: Record<Network, string> = {
 
 export const DOLOMITE_PAUSER_ADDRESS_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0x8a6DA87Cd07b03Aa6F34B99eC9d852BffB9c1534',
+  [Network.ArbitrumSepolia]: '0x8a6DA87Cd07b03Aa6F34B99eC9d852BffB9c1534',
   [Network.Base]: '0x8a6DA87Cd07b03Aa6F34B99eC9d852BffB9c1534',
   [Network.Berachain]: '0x8a6DA87Cd07b03Aa6F34B99eC9d852BffB9c1534',
   [Network.Bnb]: '0x8a6DA87Cd07b03Aa6F34B99eC9d852BffB9c1534',
@@ -1435,6 +1450,7 @@ export const DOLOMITE_PAUSER_ADDRESS_MAP: Record<Network, string> = {
 
 export const DOLOMITE_PAUSER_SAFE_MAP: Record<Network, string | undefined> = {
   [Network.ArbitrumOne]: '0x9B2B58317d074Fdf9110Bbb78447949DFbB1Cb06',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: undefined,
   [Network.Berachain]: '0x9B2B58317d074Fdf9110Bbb78447949DFbB1Cb06',
   [Network.Bnb]: undefined,
@@ -1831,6 +1847,7 @@ export const GMX_WITHDRAWAL_VAULT_MAP: Record<Network.ArbitrumOne, string> = {
 
 export const GNOSIS_SAFE_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',
+  [Network.ArbitrumSepolia]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',
   [Network.Base]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',
   [Network.Berachain]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',
   [Network.Bnb]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',
@@ -1887,6 +1904,7 @@ export const HONEY_WBERA_BEX_INFRARED_REWARD_VAULT_MAP: Record<Network.Berachain
 
 export const HYPERNATIVE_DASHBOARD_PAUSER_ADDRESS_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0x50642a6d4b5103ddbb3253036f3ea22288069aae',
+  [Network.ArbitrumSepolia]: '0x50642a6d4b5103ddbb3253036f3ea22288069aae',
   [Network.Base]: '0x50642a6d4b5103ddbb3253036f3ea22288069aae',
   [Network.Berachain]: '0x50642a6d4b5103ddbb3253036f3ea22288069aae',
   [Network.Bnb]: '0x50642a6d4b5103ddbb3253036f3ea22288069aae',
@@ -1899,6 +1917,7 @@ export const HYPERNATIVE_DASHBOARD_PAUSER_ADDRESS_MAP: Record<Network, string> =
 
 export const HYPERNATIVE_KMS_PAUSER_ADDRESS_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0x932A5786fb5037Df3Fc7EaA838b0B99F18EC9c5C',
+  [Network.ArbitrumSepolia]: '0x932A5786fb5037Df3Fc7EaA838b0B99F18EC9c5C',
   [Network.Base]: '0x932A5786fb5037Df3Fc7EaA838b0B99F18EC9c5C',
   [Network.Berachain]: '0x932A5786fb5037Df3Fc7EaA838b0B99F18EC9c5C',
   [Network.Bnb]: '0x932A5786fb5037Df3Fc7EaA838b0B99F18EC9c5C',
@@ -1975,6 +1994,7 @@ export const KDK_USDT_KODIAK_POOL_MAP: Record<Network.Berachain, string> = {
 
 export const KYBER_AGGREGATOR_ROUTER_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0x6131B5fae19EA4f9D964eAc0408E4408b66337b5',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: '0x6131B5fae19EA4f9D964eAc0408E4408b66337b5',
   [Network.Berachain]: undefined,
   [Network.Bnb]: undefined,
@@ -1987,6 +2007,7 @@ export const KYBER_AGGREGATOR_ROUTER_MAP: Record<DolomiteNetwork, string | undef
 
 export const LEVEL_INITIATOR_ADDRESS_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0xdF86dFdf493bCD2b838a44726A1E58f66869ccBe',
+  [Network.ArbitrumSepolia]: '0xdF86dFdf493bCD2b838a44726A1E58f66869ccBe',
   [Network.Base]: '0xdF86dFdf493bCD2b838a44726A1E58f66869ccBe',
   [Network.Berachain]: '0xdF86dFdf493bCD2b838a44726A1E58f66869ccBe',
   [Network.Bnb]: '0xdF86dFdf493bCD2b838a44726A1E58f66869ccBe',
@@ -1999,6 +2020,7 @@ export const LEVEL_INITIATOR_ADDRESS_MAP: Record<Network, string> = {
 
 export const LIQUIDATOR_ADDRESS_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0x1fF6B8E1192eB0369006Bbad76dA9068B68961B2',
+  [Network.ArbitrumSepolia]: '0x1fF6B8E1192eB0369006Bbad76dA9068B68961B2',
   [Network.Base]: '0x1fF6B8E1192eB0369006Bbad76dA9068B68961B2',
   [Network.Berachain]: '0x1fF6B8E1192eB0369006Bbad76dA9068B68961B2',
   [Network.Bnb]: '0x1fF6B8E1192eB0369006Bbad76dA9068B68961B2',
@@ -2015,6 +2037,7 @@ export const MANTLE_REWARD_STATION_MAP: Record<Network.Mantle, string> = {
 
 export const ODOS_ROUTER_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0xa669e7A0d4b3e4Fa48af2dE86BD4CD7126Be4e13',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: '0x19cEeAd7105607Cd444F5ad10dd51356436095a1',
   [Network.Berachain]: undefined,
   [Network.Bnb]: undefined,
@@ -2039,6 +2062,7 @@ export const OKX_DEX_TRANSFER_PROXY_MAP: Record<Network.XLayer, string> = {
 
 export const OOGA_BOOGA_ROUTER_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: undefined,
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: undefined,
   [Network.Berachain]: '0xFd88aD4849BA0F729D6fF4bC27Ff948Ab1Ac3dE7',
   [Network.Bnb]: undefined,
@@ -2051,6 +2075,7 @@ export const OOGA_BOOGA_ROUTER_MAP: Record<DolomiteNetwork, string | undefined> 
 
 export const MATCHA_ALLOWANCE_HOLDER_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0x0000000000001fF3684f28c67538d4D072C22734',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: '0x0000000000001fF3684f28c67538d4D072C22734',
   [Network.Berachain]: '0x0000000000001fF3684f28c67538d4D072C22734',
   [Network.Bnb]: '0x0000000000001fF3684f28c67538d4D072C22734',
@@ -2063,6 +2088,7 @@ export const MATCHA_ALLOWANCE_HOLDER_MAP: Record<DolomiteNetwork, string | undef
 
 export const PARASWAP_AUGUSTUS_V5_ROUTER_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0xDEF171Fe48CF0115B1d80b88dc8eAB59176FEe57',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: '0x59C7C832e96D2568bea6db468C1aAdcbbDa08A52',
   [Network.Berachain]: undefined,
   [Network.Bnb]: undefined,
@@ -2075,6 +2101,7 @@ export const PARASWAP_AUGUSTUS_V5_ROUTER_MAP: Record<DolomiteNetwork, string | u
 
 export const PARASWAP_AUGUSTUS_V6_ROUTER_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0x6A000F20005980200259B80c5102003040001068',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: undefined,
   [Network.Berachain]: undefined,
   [Network.Bnb]: undefined,
@@ -2087,6 +2114,7 @@ export const PARASWAP_AUGUSTUS_V6_ROUTER_MAP: Record<DolomiteNetwork, string | u
 
 export const PARASWAP_FEE_CLAIMER_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0xA7465CCD97899edcf11C56D2d26B49125674e45F',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: '0x9aaB4B24541af30fD72784ED98D8756ac0eFb3C7',
   [Network.Berachain]: undefined,
   [Network.Bnb]: undefined,
@@ -2099,6 +2127,7 @@ export const PARASWAP_FEE_CLAIMER_MAP: Record<DolomiteNetwork, string | undefine
 
 export const PARASWAP_TRANSFER_PROXY_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0x216B4B4Ba9F3e719726886d34a177484278Bfcae',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: '0x93aAAe79a53759cD164340E4C8766E4Db5331cD7',
   [Network.Berachain]: undefined,
   [Network.Bnb]: undefined,
@@ -2111,6 +2140,7 @@ export const PARASWAP_TRANSFER_PROXY_MAP: Record<DolomiteNetwork, string | undef
 
 export const PAYABLE_TOKEN_MAP: Record<Network, TokenWithMarketId> = {
   [Network.ArbitrumOne]: WETH_MAP[Network.ArbitrumOne],
+  [Network.ArbitrumSepolia]: WETH_MAP[Network.ArbitrumSepolia],
   [Network.Base]: WETH_MAP[Network.Base],
   [Network.Berachain]: WBERA_MAP[Network.Berachain],
   [Network.Bnb]: WBNB_MAP[Network.Bnb],
@@ -2279,6 +2309,7 @@ export const PENDLE_PT_WST_ETH_2025_TOKEN_MAP: Record<Network.ArbitrumOne, strin
 
 export const PENDLE_PT_ORACLE_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0x9a9Fa8338dd5E5B2188006f1Cd2Ef26d921650C2',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: undefined,
   [Network.Berachain]: '0x9a9fa8338dd5e5b2188006f1cd2ef26d921650c2',
   [Network.Bnb]: undefined,
@@ -2291,6 +2322,7 @@ export const PENDLE_PT_ORACLE_MAP: Record<DolomiteNetwork, string | undefined> =
 
 export const PENDLE_ROUTER_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0x0000000001E4ef00d069e71d6bA041b0A16F7eA0',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: undefined,
   [Network.Berachain]: '0x888888888889758F76e7103c6CbF23ABbF58F946', // fall back to v4
   [Network.Bnb]: undefined,
@@ -2303,6 +2335,7 @@ export const PENDLE_ROUTER_MAP: Record<DolomiteNetwork, string | undefined> = {
 
 export const PENDLE_ROUTER_V4_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: '0x888888888889758F76e7103c6CbF23ABbF58F946',
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: undefined,
   [Network.Berachain]: '0x888888888889758F76e7103c6CbF23ABbF58F946',
   [Network.Bnb]: undefined,
@@ -2609,6 +2642,7 @@ export const INVALID_TOKEN_MAP: Record<
       decimals: 18,
     },
   },
+  [Network.ArbitrumSepolia]: {},
   [Network.Base]: {},
   [Network.Berachain]: {
     [BTC_PLACEHOLDER_MAP[Network.Berachain].address]: {
@@ -2851,6 +2885,7 @@ export const CHAINLINK_PRICE_AGGREGATORS_MAP: Record<DolomiteNetwork, Record<str
       aggregatorAddress: '0x806c532D543352e7C344ba6C7F3F00Bfbd309Af1',
     },
   },
+  [Network.ArbitrumSepolia]: {},
   [Network.Base]: {
     [WETH_MAP[Network.Base].address]: {
       aggregatorAddress: '0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70',
@@ -2988,6 +3023,7 @@ export const CHAOS_LABS_PRICE_AGGREGATORS_MAP: Record<DolomiteNetwork, Record<st
       aggregatorAddress: '0xC83Da5337f7ae4FEc6d99E35dd298C97A81E8527',
     },
   },
+  [Network.ArbitrumSepolia]: {},
   [Network.Base]: {},
   [Network.Berachain]: {},
   [Network.Bnb]: {},
@@ -3000,6 +3036,7 @@ export const CHAOS_LABS_PRICE_AGGREGATORS_MAP: Record<DolomiteNetwork, Record<st
 
 export const CHAINSIGHT_ORACLE_ADDRESS_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: undefined,
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: undefined,
   [Network.Berachain]: '0xD5F76a363135A0781295043241f18496dAa31E3d',
   [Network.Bnb]: undefined,
@@ -3012,6 +3049,7 @@ export const CHAINSIGHT_ORACLE_ADDRESS_MAP: Record<DolomiteNetwork, string | und
 
 export const CHAINSIGHT_SENDER_ADDRESS_MAP: Record<DolomiteNetwork, string | undefined> = {
   [Network.ArbitrumOne]: undefined,
+  [Network.ArbitrumSepolia]: undefined,
   [Network.Base]: undefined,
   [Network.Berachain]: '0x16D90c83817Cf64d40321018C8FC1E7e62c427da',
   [Network.Bnb]: undefined,
@@ -3024,6 +3062,7 @@ export const CHAINSIGHT_SENDER_ADDRESS_MAP: Record<DolomiteNetwork, string | und
 
 export const CHAINSIGHT_KEYS_MAP: Record<DolomiteNetwork, Record<string, ChainsightKey | undefined>> = {
   [Network.ArbitrumOne]: {},
+  [Network.ArbitrumSepolia]: {},
   [Network.Base]: {},
   [Network.Berachain]: {
     [HENLO_MAP[Network.Berachain].address]: {

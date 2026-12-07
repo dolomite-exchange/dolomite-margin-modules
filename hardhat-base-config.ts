@@ -19,6 +19,10 @@ const arbitrumOneWeb3Url = process.env.ARBITRUM_ONE_WEB3_PROVIDER_URL;
 if (!arbitrumOneWeb3Url) {
   throw new Error('No ARBITRUM_ONE_WEB3_PROVIDER_URL provided!');
 }
+const arbitrumSepoliaWeb3Url = process.env.ARBITRUM_SEPOLIA_WEB3_PROVIDER_URL;
+if (!arbitrumSepoliaWeb3Url) {
+  throw new Error('No ARBITRUM_SEPOLIA_WEB3_PROVIDER_URL provided!');
+}
 const baseWeb3Url = process.env.BASE_WEB3_PROVIDER_URL;
 if (!baseWeb3Url) {
   throw new Error('No BASE_WEB3_PROVIDER_URL provided!');
@@ -130,6 +134,12 @@ export const base_config: HardhatUserConfig = {
       gas: 30_000_000, // 30M gas
       accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
     },
+    [NetworkName.ArbitrumSepolia]: {
+      chainId: parseInt(Network.ArbitrumSepolia, 10),
+      url: arbitrumSepoliaWeb3Url,
+      gas: 30_000_000, // 30M gas
+      accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
+    },
     [NetworkName.Base]: {
       chainId: parseInt(Network.Base, 10),
       url: baseWeb3Url,
@@ -222,6 +232,7 @@ export const base_config: HardhatUserConfig = {
   etherscan: {
     apiKey: {
       [NetworkName.ArbitrumOne]: etherscanApiKey,
+      [NetworkName.ArbitrumSepolia]: etherscanApiKey,
       [NetworkName.Base]: etherscanApiKey,
       [NetworkName.Berachain]: etherscanApiKey,
       [NetworkName.Bnb]: etherscanApiKey,
@@ -238,6 +249,14 @@ export const base_config: HardhatUserConfig = {
         urls: {
           apiURL: 'https://api.etherscan.io/v2/api',
           browserURL: 'https://arbiscan.io',
+        },
+      },
+      {
+        network: NetworkName.ArbitrumSepolia,
+        chainId: parseInt(Network.ArbitrumSepolia, 10),
+        urls: {
+          apiURL: 'https://api.etherscan.io/v2/api',
+          browserURL: 'https://sepolia.arbiscan.io',
         },
       },
       {
