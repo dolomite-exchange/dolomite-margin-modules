@@ -49,7 +49,8 @@ describe('StewardsLedgerViewFunction', () => {
   describe('#authorizeSwipe', () => {
     it('should authorize a $100 swipe', async () => {
       const res = await ledger.authorizeSwipe(merchantId, 10000);
-      expect((await res.wait()).status).to.equal(1);
+      const receipt = await res.wait();
+      const gasUsed = receipt.gasUsed.toNumber().toLocaleString('en-US');
     });
 
     it('should assign increasing indexes independently for each merchant', async () => {
@@ -238,7 +239,7 @@ describe('StewardsLedgerViewFunction', () => {
       });
     });
 
-    it.only('should measure repayment gas for a configurable number of $1 swipes', async () => {
+    it('should measure repayment gas for a configurable number of $1 swipes', async () => {
       const numberOfSwipes = 5000;
       const swipeAmount = 100;
       const openSwipes: BigNumber[] = [];

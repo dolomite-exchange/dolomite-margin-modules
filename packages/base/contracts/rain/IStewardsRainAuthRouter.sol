@@ -34,8 +34,9 @@ interface IStewardsRainAuthRouter is IRouterBase {
 
     enum AuthStatus {
         NONE,
-        FUNDED,
-        DECLINED
+        DECLINED,
+        APPROVED,
+        SETTLED
     }
 
     enum DeclineReason {
@@ -49,38 +50,33 @@ interface IStewardsRainAuthRouter is IRouterBase {
     struct MerchantAccountState {
         uint256 verifiedWeeklyRevenue;
         uint256 maxSpecifiedPercentage;
-        uint256 factorForNewSwipes;
+        uint32 factorForNewSwipes;
 
         uint256 outstandingPrincipal;
+        uint256 existingHolds;
+        uint32 currentTotalSwipePercentage;
+        uint24 swipesCounter;
+        bytes32 openSwipesHash;
+        
+        // mainly for revenue calculation
         uint256 totalRepaidAmount;
-
-        uint256 numOpenSwipes;
-        uint256 openSwipePercentageSum;
-        uint256 weightedFactorRateAmountSum;
+        uint256 totalPrincipalRepaid;
 
         bool enabled;
     }
 
     struct Swipe {
-        uint256 amount;
-        uint256 factorRate;
-        uint256 swipePercentage;
-        bool isClosed;
-    }
-
-    struct OpenSwipe {
         uint24 index;
-        uint40 originalAmount;
-        uint40 principalOutstanding;
-        uint16 factorRate;
-        uint16 swipePercentage;
+        uint64 amount;
+        uint64 principalOutstanding;
+        uint32 factorRate;
+        uint32 swipePercentage;
     }
 
     struct MerchantRepaymentInfo {
         uint256 merchantId;
         uint256 repayAmount;
         uint256 principalReduction;
-        uint256[] swipesToClose;
         RepaymentAuthParams authParams;
     }
 
@@ -236,17 +232,6 @@ interface IStewardsRainAuthRouter is IRouterBase {
     // ========================================================
     // ==================== View Functions ====================
     // ========================================================
-
-    function getRepaymentInputs(
-        uint256 _merchantId,
-        OpenSwipe[] memory _openSwipes,
-        uint256 _repayAmount
-    ) external view returns (uint256, OpenSwipe[] memory);
-
-    function getExpectedRepaymentAmount(
-        uint256 _merchantId,
-        OpenSwipe[] memory _openSwipes
-    ) external view returns (uint256);
 
     function calculateBatchDigest(
         uint256 _batchId,

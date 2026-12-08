@@ -26,6 +26,7 @@ import { Require } from "../protocol/lib/Require.sol";
 
 import "hardhat/console.sol";
 
+// @todo safe casts
 contract StewardsLedgerViewFunction {
 
     // ========================================================
@@ -51,8 +52,8 @@ contract StewardsLedgerViewFunction {
         uint32 factorForNewSwipes;
 
         uint256 outstandingPrincipal;
-        uint256 currentTotalSwipePercentage;
-        uint256 swipesCounter;
+        uint32 currentTotalSwipePercentage;
+        uint24 swipesCounter;
         bytes32 openSwipesHash;
 
         // mainly for revenue calculation
@@ -116,15 +117,14 @@ contract StewardsLedgerViewFunction {
         );
         Require.that(merchant.swipesCounter <= type(uint24).max, _FILE, "Swipe index overflow");
 
-        uint256 newSwipePercentage = calculateSwipePercentage(_amount, merchant.factorForNewSwipes, merchant.verifiedWeeklyRevenue);
+        uint32 newSwipePercentage = uint32(calculateSwipePercentage(_amount, merchant.factorForNewSwipes, merchant.verifiedWeeklyRevenue));
 
         // update merchant
-        // @todo safe casts
         merchant.outstandingPrincipal += _amount;
         merchant.openSwipesHash = _hashSwipe(
             merchant.openSwipesHash,
             _packSwipe(
-                uint24(merchant.swipesCounter),
+                merchant.swipesCounter,
                 _amount,
                 _amount,
                 merchant.factorForNewSwipes,
@@ -222,18 +222,6 @@ contract StewardsLedgerViewFunction {
         // emit repayment event
 
         return _openSwipes;
-    }
-
-    function _getIndex(
-        uint256 _packed
-    ) internal pure returns (uint24) {
-        return uint24(_packed >> INDEX_OFFSET);
-    }
-
-    function _getAmount(
-        uint256 _packed
-    ) internal pure returns (uint64) {
-        return uint64(_packed >> AMOUNT_OFFSET);
     }
 
     function _getPrincipalOutstanding(
