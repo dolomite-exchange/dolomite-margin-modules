@@ -1,6 +1,8 @@
 import {
   ChainsightPriceOracleV3,
   ChroniclePriceOracleV3,
+  ERC4626PriceOracle,
+  PancakeV3PriceOracleWithModifiers,
   RedstonePriceOracleV3,
 } from '@dolomite-exchange/modules-oracles/src/types';
 import { BigNumberish } from 'ethers';
@@ -166,12 +168,14 @@ export interface CoreProtocolParamsBerachain {
   chainsightPriceOracleV3: ChainsightPriceOracleV3;
   chroniclePriceOracleV3: ChroniclePriceOracleV3;
   ensoEcosystem: EnsoEcosystem;
+  erc4626Oracle: ERC4626PriceOracle;
   oogaBoogaEcosystem: OogaBoogaEcosystem;
   pendleEcosystem: PendleEcosystemBerachain;
   redstonePriceOracleV3: RedstonePriceOracleV3;
   tokenomics: TokenomicsEcosystem;
   tokenomicsAirdrop: TokenomicsAirdropEcosystem;
   tokens: CoreProtocolTokensBerachain;
+  twapPriceOracleV3: PancakeV3PriceOracleWithModifiers;
 }
 
 export class CoreProtocolBerachain extends CoreProtocolAbstract<Network.Berachain> {
@@ -181,19 +185,18 @@ export class CoreProtocolBerachain extends CoreProtocolAbstract<Network.Berachai
   public readonly chroniclePriceOracleV3: ChroniclePriceOracleV3;
   public readonly chainsightPriceOracleV3: ChainsightPriceOracleV3;
   public readonly ensoEcosystem: EnsoEcosystem;
+  public readonly erc4626Oracle: ERC4626PriceOracle;
   public readonly oogaBoogaEcosystem: OogaBoogaEcosystem;
   public readonly pendleEcosystem: PendleEcosystemBerachain;
   public readonly redstonePriceOracleV3: RedstonePriceOracleV3;
   public readonly tokenomics: TokenomicsEcosystem;
   public readonly tokenomicsAirdrop: TokenomicsAirdropEcosystem;
   public readonly tokens: CoreProtocolTokensBerachain;
+  public readonly twapPriceOracleV3: PancakeV3PriceOracleWithModifiers;
 
   public readonly berachainRewardsEcosystem: BerachainRewardsEcosystem;
 
-  constructor(
-    params: CoreProtocolParams<Network.Berachain>,
-    berachainParams: CoreProtocolParamsBerachain,
-  ) {
+  constructor(params: CoreProtocolParams<Network.Berachain>, berachainParams: CoreProtocolParamsBerachain) {
     super(params);
     this.berachainRewardsEcosystem = berachainParams.berachainRewardsEcosystem;
     this.oogaBoogaEcosystem = berachainParams.oogaBoogaEcosystem;
@@ -201,6 +204,7 @@ export class CoreProtocolBerachain extends CoreProtocolAbstract<Network.Berachai
     this.chainsightPriceOracleV3 = berachainParams.chainsightPriceOracleV3;
     this.dolomiteTokens = berachainParams.dTokens;
     this.ensoEcosystem = berachainParams.ensoEcosystem;
+    this.erc4626Oracle = berachainParams.erc4626Oracle;
     this.marketIds = berachainParams.marketIds;
     this.oogaBoogaEcosystem = berachainParams.oogaBoogaEcosystem;
     this.pendleEcosystem = berachainParams.pendleEcosystem;
@@ -208,5 +212,6 @@ export class CoreProtocolBerachain extends CoreProtocolAbstract<Network.Berachai
     this.tokenomics = berachainParams.tokenomics;
     this.tokenomicsAirdrop = berachainParams.tokenomicsAirdrop;
     this.tokens = berachainParams.tokens;
+    this.twapPriceOracleV3 = berachainParams.twapPriceOracleV3;
   }
 }

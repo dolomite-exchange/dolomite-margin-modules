@@ -64,7 +64,7 @@ export type DolomiteMargin<T extends DolomiteNetwork> = T extends Network.Arbitr
 export type Expiry<T extends DolomiteNetwork> = T extends Network.ArbitrumOne ? IExpiry : IExpiryV2;
 
 export async function createIsolationModeTokenVaultV1ActionsImpl(): Promise<Record<LibraryName, address>> {
-  const safeDelegateCallLib = await createContractWithName('SafeDelegateCallLib', []);
+  // const safeDelegateCallLib = await createContractWithName('SafeDelegateCallLib', []);
   const contract = await createContractWithLibrary('IsolationModeTokenVaultV1ActionsImpl', {}, []);
   return { IsolationModeTokenVaultV1ActionsImpl: contract.address };
 }
@@ -364,6 +364,11 @@ export async function isIsolationModeByTokenAddress(
   signerOrProvider: SignerWithAddressWithSafety | Provider,
 ): Promise<boolean> {
   const tokenName = await IERC20Metadata__factory.connect(tokenAddress, signerOrProvider).name();
+  return isIsolationModeByName(tokenName);
+}
 
+export function isIsolationModeByName(
+  tokenName: string,
+): boolean {
   return tokenName.startsWith('Dolomite Isolation:') || tokenName === 'Dolomite: Fee + Staked GLP';
 }

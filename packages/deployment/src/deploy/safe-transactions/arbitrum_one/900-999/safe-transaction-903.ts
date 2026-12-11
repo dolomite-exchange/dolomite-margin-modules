@@ -1,37 +1,29 @@
-import { parseEther } from 'ethers/lib/utils';
-import {
-  TargetCollateralization,
-  TargetLiquidationPenalty,
-} from '../../../../../../base/src/utils/constructors/dolomite';
 import { getAndCheckSpecificNetwork } from '../../../../../../base/src/utils/dolomite-utils';
-import { Network, ZERO_BI } from '../../../../../../base/src/utils/no-deps-constants';
+import { Network } from '../../../../../../base/src/utils/no-deps-constants';
 import { getRealLatestBlockNumber } from '../../../../../../base/test/utils';
 import { setupCoreProtocol } from '../../../../../../base/test/utils/setup';
+import { prettyPrintEncodedDataWithTypeSafety } from '../../../../utils/encoding/base-encoder-utils';
 import { doDryRunAndCheckDeployment, DryRunOutput, EncodedTransaction } from '../../../../utils/dry-run-utils';
-import { encodeAddMarket } from '../../../../utils/encoding/add-market-encoder-utils';
 import getScriptName from '../../../../utils/get-script-name';
-import { printPriceForVisualCheck } from '../../../../utils/invariant-utils';
 
 /**
  * This script encodes the following transactions:
- * - Makes stBTC not borrowable
+ * - Update GLV to use the new GlvLibrary
+ * - Update both GLV markets to use the new token vault implementation
  */
-async function main(): Promise<DryRunOutput<Network.Botanix>> {
-  const network = await getAndCheckSpecificNetwork(Network.Botanix);
+async function main(): Promise<DryRunOutput<Network.ArbitrumOne>> {
+  const network = await getAndCheckSpecificNetwork(Network.ArbitrumOne);
   const core = await setupCoreProtocol({ network, blockNumber: await getRealLatestBlockNumber(true, network) });
 
   const transactions: EncodedTransaction[] = [
-    ...(await encodeAddMarket(
-      core,
-      core.tokens.sUsda,
-      core.oracleAggregatorV2,
-      core.interestSetters.alwaysZeroInterestSetter,
-      TargetCollateralization.Base,
-      TargetLiquidationPenalty.Base,
-      parseEther(`${5_000_000}`),
-      ZERO_BI,
+    await prettyPrintEncodedDataWithTypeSafety(core, core.gmxV2Ecosystem.live, 'registry', 'ownerSetIsHandler', [
+      core.gmxV2Ecosystem.gmxDepositHandlerV2.address,
       true,
-    )),
+    ]),
+    await prettyPrintEncodedDataWithTypeSafety(core, core.gmxV2Ecosystem.live, 'registry', 'ownerSetIsHandler', [
+      core.gmxV2Ecosystem.gmxWithdrawalHandlerV2.address,
+      true,
+    ]),
   ];
 
   return {
@@ -47,9 +39,7 @@ async function main(): Promise<DryRunOutput<Network.Botanix>> {
         name: __filename,
       },
     },
-    invariants: async () => {
-      await printPriceForVisualCheck(core, core.tokens.sUsda);
-    },
+    invariants: async () => {},
   };
 }
 

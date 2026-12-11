@@ -266,7 +266,7 @@ contract LiquidatorProxyV6 is
             accounts,
             actions,
             genericCache,
-            true,
+            /* _isLiquidation = */ true,
             _liquidateParams.marketIdsPath,
             _liquidateParams.inputAmountWei > liquidatorCache.solidHeldUpdateWithReward - dolomiteRakeAmount
                 ? liquidatorCache.solidHeldUpdateWithReward - dolomiteRakeAmount
