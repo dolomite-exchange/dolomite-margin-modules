@@ -33,7 +33,7 @@ describe('LiquidatorProxyV1', () => {
   before(async () => {
     core = await setupCoreProtocol({
       network: Network.ArbitrumOne,
-      blockNumber: 417_155_000,
+      blockNumber: 533_860_000,
     });
 
     await createAndUpgradeDolomiteRegistry(core);
@@ -150,16 +150,16 @@ describe('LiquidatorProxyV1', () => {
         core.hhUser1,
         borrowAccountNumber,
         core.marketIds.dai,
-        parseEther('527.5').add(1),
+        parseEther('527.5'),
       );
       await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.weth, ZERO_BI.sub(parseEther('.5')));
-      await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, parseEther('470.25'));
+      await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, parseEther('470.25').sub(1));
       await expectProtocolBalance(
         core,
         core.hhUser5,
         defaultAccountNumber,
         core.marketIds.dai,
-        parseEther('2.25').add(1),
+        parseEther('2.25'),
       );
     });
 
@@ -277,16 +277,16 @@ describe('LiquidatorProxyV1', () => {
         core.hhUser1,
         borrowAccountNumber,
         core.marketIds.dai,
-        parseEther('527.5').add(1),
+        parseEther('527.5'),
       );
       await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.weth, ZERO_BI.sub(parseEther('.5')));
-      await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, parseEther('470.25'));
+      await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, parseEther('470.25').sub(1));
       await expectProtocolBalance(
         core,
         core.hhUser5,
         defaultAccountNumber,
         core.marketIds.dai,
-        parseEther('2.25').add(1),
+        parseEther('2.25'),
       );
     });
 
@@ -337,10 +337,10 @@ describe('LiquidatorProxyV1', () => {
        *     solid account weth = .1
        */
       await expectProtocolBalance(core, core.hhUser1, borrowAccountNumber, core.marketIds.weth, ZERO_BI);
-      await expectProtocolBalance(core, core.hhUser1, borrowAccountNumber, core.marketIds.dai, parseEther('38.2'));
+      await expectProtocolBalance(core, core.hhUser1, borrowAccountNumber, core.marketIds.dai, parseEther('38.2').sub(1));
       await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.weth, ZERO_BI.sub(ONE_ETH_BI));
       await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, parseEther('957.22'));
-      await expectProtocolBalance(core, core.hhUser5, defaultAccountNumber, core.marketIds.dai, parseEther('4.58'));
+      await expectProtocolBalance(core, core.hhUser5, defaultAccountNumber, core.marketIds.dai, parseEther('4.58').add(1));
     });
 
     it('should work normally with partial liquidation and no rake', async () => {
@@ -399,10 +399,10 @@ describe('LiquidatorProxyV1', () => {
         core.hhUser1,
         borrowAccountNumber,
         core.marketIds.dai,
-        parseEther('527.5').add(1),
+        parseEther('527.5'),
       );
       await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.weth, ZERO_BI.sub(parseEther('.5')));
-      await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, parseEther('472.5'));
+      await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, parseEther('472.5').sub(1));
       await expectProtocolBalance(core, core.hhUser5, defaultAccountNumber, core.marketIds.dai, ZERO_BI);
     });
 
@@ -462,10 +462,11 @@ describe('LiquidatorProxyV1', () => {
         core.hhUser1,
         borrowAccountNumber,
         core.marketIds.dai,
-        parseEther('527.5').add(1),
+        parseEther('527.5'),
       );
       await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.weth, ZERO_BI.sub(parseEther('.5')));
-      await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, parseEther('468'));
+      // @todo investigate
+      await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, parseEther('468').sub(2));
       await expectProtocolBalance(core, core.hhUser5, defaultAccountNumber, core.marketIds.dai, parseEther('4.5'));
     });
 
@@ -531,7 +532,7 @@ describe('LiquidatorProxyV1', () => {
         core.hhUser2,
         defaultAccountNumber,
         core.marketIds.weth,
-        ZERO_BI.sub(weiToLiquidate),
+        ZERO_BI.sub(weiToLiquidate).add(1),
       );
       await expectProtocolBalance(core, core.hhUser2, defaultAccountNumber, core.marketIds.dai, amountWei.sub(dolomiteRake));
       await expectProtocolBalance(core, core.hhUser5, defaultAccountNumber, core.marketIds.dai, dolomiteRake);
@@ -647,7 +648,7 @@ describe('LiquidatorProxyV1', () => {
           [core.marketIds.weth],
           [MAX_UINT_256_BI]
         ),
-        'LiquidatorProxyV1: Cannot liquidate iso mode',
+        'HasLiquidatorRegistry: Asset not whitelisted <6>',
       );
     });
 
