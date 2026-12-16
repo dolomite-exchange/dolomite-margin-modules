@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /*
 
-    Copyright 2024 Dolomite
+    Copyright 2026 Dolomite
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -30,8 +30,8 @@ import { IERC20WithAuthorization } from "../interfaces/IERC20WithAuthorization.s
 import { AccountActionLib } from "../lib/AccountActionLib.sol";
 import { AccountBalanceLib } from "../lib/AccountBalanceLib.sol";
 import { IDolomiteStructs } from "../protocol/interfaces/IDolomiteStructs.sol";
+import { PackedSwipes } from "./PackedSwipes.sol";
 
-import "hardhat/console.sol";
 
 /**
  * @title   StewardsRainAuthRouter
@@ -43,6 +43,7 @@ import "hardhat/console.sol";
  */
 contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     using SafeERC20 for IERC20;
+    using PackedSwipes for uint256;
 
     // ========================================================
     // ====================== Constants =======================
@@ -51,33 +52,22 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     bytes32 private constant _FILE = "StewardsRainAuthRouter";
 
     bytes32 public constant SETTLEMENT_TYPE_IDENTIFIER = keccak256("Stewards.MerchantBatchRepayment.v1");
-    uint256 public constant ONE_FACTOR_BPS = 10_000;
     uint256 public constant MAX_BATCH_SIZE = 128;
+    uint32 public constant ONE_FACTOR_BPS = 10_000_000;
 
     uint256 public immutable USDC_MARKET_ID;
-
-    uint32 public constant BASE = 10_000_000;
-
-    uint256 private constant INDEX_OFFSET = 0;
-    uint256 private constant AMOUNT_OFFSET = 24;
-    uint256 private constant PRINCIPAL_OFFSET = 88;
-    uint256 private constant FACTOR_RATE_OFFSET = 152;
-    uint256 private constant SWIPE_PERCENTAGE_OFFSET = 184;
-
-    uint256 private constant UINT64_MASK = type(uint64).max;
-    uint256 private constant UINT32_MASK = type(uint32).max;
 
     // ========================================================
     // ======================= Storage ========================
     // ========================================================
 
-    address public override rainFloat;
-    address public override stewardsVaultOwner;
-    uint256 public override stewardsVaultAccountNumber;
+    address public rainFloat;
+    address public stewardsVaultOwner;
+    uint256 public stewardsVaultAccountNumber;
 
-    mapping(address => bool) public override isRelayer;
-    mapping(uint256 => bool) public override isBatchProcessed;
-    mapping(uint256 => MerchantAccountState) public merchantAccounts;
+    mapping(address => bool) public isRelayer;
+    mapping(uint256 => bool) public isBatchProcessed;
+    mapping(uint256 => Merchant) public merchants;
     mapping(bytes32 => AuthRecord) public authRecords;
 
     // ========================================================
@@ -110,7 +100,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         address _rainFloat,
         address _stewardsVaultOwner,
         uint256 _stewardsVaultAccountNumber
-    ) external override initializer {
+    ) external initializer {
         __ReentrancyGuardUpgradeable__init();
 
         _ownerSetRelayer(_relayer, true);
@@ -132,10 +122,10 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         uint256 _merchantId,
         uint256 _amount,
         bytes32 _authHash
-    ) external override nonReentrant onlyRelayer(msg.sender) returns (AuthStatus status, DeclineReason reason) {
+    ) external nonReentrant onlyRelayer(msg.sender) returns (AuthStatus status, DeclineReason reason) {
         bytes32 paramsHash = keccak256(abi.encode(_merchantId, _amount, _authHash));
         AuthRecord storage auth = authRecords[_authId];
-        MerchantAccountState storage acct = merchantAccounts[_merchantId];
+        Merchant storage merchant = merchants[_merchantId];
 
         if (auth.status != AuthStatus.NONE) {
             Require.that(
@@ -154,18 +144,19 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
                 auth.authHash
             );
 
+            // @audit This would return approved again if the same auth id was passed through
             return (auth.status, auth.reason);
         }
 
-        if (!acct.enabled) {
+        if (!merchant.enabled) {
             return _declineAuth(_authId, _merchantId, _amount, _authHash, paramsHash, DeclineReason.ACCOUNT_DISABLED);
         }
 
-        if (acct.outstandingPrincipal + acct.existingHolds + _amount > calculateCreditLimit(_merchantId)) {
+        if (merchant.outstandingPrincipal + merchant.existingHolds + _amount > calculateCreditLimit(_merchantId)) {
             return _declineAuth(_authId, _merchantId, _amount, _authHash, paramsHash, DeclineReason.INSUFFICIENT_BALANCE);
         }
 
-        acct.existingHolds += _amount;
+        merchant.existingHolds += _amount;
         authRecords[_authId] = AuthRecord({
             status: AuthStatus.APPROVED,
             reason: DeclineReason.NONE,
@@ -187,43 +178,43 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     function settleTransaction(
         bytes32 _authId,
         uint256 _merchantId,
-        uint64 _settlementAmount,
+        uint48 _settlementAmount,
         bytes32 _authHash
-    ) external nonReentrant onlyRelayer(msg.sender) returns (AuthStatus status, DeclineReason reason) {
+    ) external nonReentrant onlyRelayer(msg.sender) {
         AuthRecord storage auth = authRecords[_authId];
-        MerchantAccountState storage acct = merchantAccounts[_merchantId];
+        Merchant storage merchant = merchants[_merchantId];
         
         bytes32 paramsHash = keccak256(abi.encode(_merchantId, _settlementAmount, _authHash));
 
-        // @audit When you force a transaction without an auth, can we decline it?
+        // @todo maybe check authId here to see if it is forced settlement
         if (auth.status == AuthStatus.NONE) {
             // if auth is NONE, it is a forced swipe that didn't have an auth
-
+        } else if (auth.status == AuthStatus.APPROVED) {
+            merchant.existingHolds -= auth.amount;
+            auth.status = AuthStatus.SETTLED;
         } else {
-            // if auth is APPROVED, we need to finalize the auth
-            assert(auth.status == AuthStatus.APPROVED);
-
-            uint256 originalAuthAmount = auth.amount;
-            acct.existingHolds -= originalAuthAmount;
-
-            uint32 swipePercentage = uint32(_calculateSwipePercentage(_settlementAmount, acct.factorForNewSwipes, acct.verifiedWeeklyRevenue));
-
-            acct.outstandingPrincipal += _settlementAmount;
-            acct.openSwipesHash = _hashSwipe(
-                acct.openSwipesHash,
-                _packSwipe(
-                    acct.swipesCounter++,
-                    _settlementAmount,
-                    _settlementAmount,
-                    acct.factorForNewSwipes,
-                    swipePercentage
-                )
-            );
-            acct.currentTotalSwipePercentage += swipePercentage;
+            assert(auth.status == AuthStatus.SETTLED);
+            revert("Auth is already settled");
         }
 
+        uint32 swipePercentage = uint32(_calculateSwipePercentage(_settlementAmount, merchant.factorForNewSwipes, merchant.verifiedWeeklyRevenue));
+        merchant.outstandingPrincipal += _settlementAmount;
+        merchant.openSwipesHash = _hashSwipe(
+            merchant.openSwipesHash,
+            PackedSwipes.packSwipe(
+                merchant.swipesCounter++,
+                uint48(_settlementAmount),
+                uint48(_settlementAmount),
+                uint48(_calculateFactorAmount(_settlementAmount, merchant.factorForNewSwipes)),
+                merchant.factorForNewSwipes,
+                swipePercentage
+            )
+        );
+        merchant.currentTotalSwipePercentage += swipePercentage;
 
-        // TODO: can check about sending the funds here then doing a transfer/smart contract call on Rain
+        emit MCAOpened(_merchantId, merchant.swipesCounter, _settlementAmount, merchant.factorForNewSwipes, swipePercentage);
+
+        // @todo check where we will send the funds
         IDolomiteStructs.AssetAmount memory assetAmount = IDolomiteStructs.AssetAmount({
             sign: false,
             denomination: IDolomiteStructs.AssetDenomination.Wei,
@@ -241,25 +232,45 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         );
     }
 
+    // @follow-up Do we want some kind of check to make sure only 1 repayment happens a week for a merchant
+    function repay(
+        MerchantRepaymentInfo memory _info,
+        RepaymentAuthParams memory _authParams
+    ) external returns (uint256[] memory) {
+        // @todo add msg.sender validation
+        address usdcToken = DOLOMITE_MARGIN().getMarketTokenAddress(USDC_MARKET_ID);
+
+        IERC20(usdcToken).safeTransferFrom(_authParams.from, address(this), _info.repayAmount);
+        IERC20(usdcToken).safeApprove(address(DOLOMITE_MARGIN()), _info.repayAmount);
+        AccountActionLib.deposit(
+            DOLOMITE_MARGIN(),
+            stewardsVaultOwner,
+            address(this),
+            stewardsVaultAccountNumber,
+            USDC_MARKET_ID,
+            IDolomiteStructs.AssetAmount({
+                sign: true,
+                denomination: IDolomiteStructs.AssetDenomination.Wei,
+                ref: IDolomiteStructs.AssetReference.Delta,
+                value: _info.repayAmount
+            })
+        );
+
+        return _executeMerchantRepayment(_info);
+    }
 
     /// @notice Executes batched repayment of merchant card balances using EIP-3009 authorization.
     function repayBatch(
         uint256 _batchId,
-        uint256[] calldata _merchantIds,
-        uint256[] calldata _amounts,
-        RepaymentAuthParams calldata _authParams
-    ) external override nonReentrant {
-        uint256 length = _merchantIds.length;
+        RepaymentAuthParams calldata _authParams,
+        MerchantRepaymentInfo[] memory _infos
+    ) external nonReentrant {
+        uint256 length = _infos.length;
 
         Require.that(
             length != 0 && length <= MAX_BATCH_SIZE,
             _FILE,
             "Invalid batch length"
-        );
-        Require.that(
-            length == _amounts.length,
-            _FILE,
-            "Invalid amount length"
         );
         Require.that(
             !isBatchProcessed[_batchId],
@@ -274,24 +285,13 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
 
         uint256 totalAmount;
         for (uint256 i; i < length; ++i) {
-            Require.that(
-                _amounts[i] == 0,
-                _FILE,
-                "Zero repayment amount"
-            );
-            if (i > 0) {
-                Require.that(
-                    _merchantIds[i] > _merchantIds[i - 1],
-                    _FILE,
-                    "Invalid batch order"
-                );
-            }
-            totalAmount += _amounts[i];
+            totalAmount += _infos[i].repayAmount;
+            _executeMerchantRepayment(_infos[i]);
         }
 
         isBatchProcessed[_batchId] = true;
 
-        bytes32 batchDigest = calculateBatchDigest(_batchId, _merchantIds, _amounts);
+        bytes32 batchDigest = calculateBatchDigest(_batchId, _infos);
         address usdcToken = DOLOMITE_MARGIN().getMarketTokenAddress(USDC_MARKET_ID);
 
         IERC20WithAuthorization(usdcToken).receiveWithAuthorization(
@@ -321,10 +321,9 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
             })
         );
 
-        _applyRepayments(_merchantIds, _amounts);
-
         emit BatchRepaid(_batchId, batchDigest, totalAmount, length);
     }
+
 
     // ========================================================
     // ==================== Admin Functions ===================
@@ -345,69 +344,185 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         _ownerSetStewardsVault(_stewardsVaultOwner, _stewardsVaultAccountNumber);
     }
 
-    function ownerConfigureMerchantAccount(
+    function ownerConfigureMerchant(
         uint256 _merchantId,
-        uint256 _merchantLimit,
-        uint256 _factorBps,
-        uint256 _outstandingPrincipal,
-        uint256 _outstandingFactor,
-        uint256 _dailySpent,
-        uint256 _dailyLimit,
+        uint256 _verifiedWeeklyRevenue,
+        uint256 _maxSpecifiedPercentage,
+        uint32 _factorForNewSwipes,
         bool _enabled
-    ) external onlyDolomiteMarginOwner(msg.sender) {
-        if (_factorBps < ONE_FACTOR_BPS) revert InvalidFactor();
+    ) external {
+        Merchant storage merchant = merchants[_merchantId];
 
-        merchantAccounts[_merchantId] = MerchantAccountState({
-            merchantLimit: _merchantLimit,
-            factorBps: _factorBps,
-            outstandingPrincipal: _outstandingPrincipal,
-            outstandingFactor: _outstandingFactor,
-            dailySpent: _dailySpent,
-            dailyLimit: _dailyLimit,
-            enabled: _enabled
-        });
+        merchant.verifiedWeeklyRevenue = _verifiedWeeklyRevenue;
+        merchant.maxSpecifiedPercentage = _maxSpecifiedPercentage;
+        merchant.factorForNewSwipes = _factorForNewSwipes;
+        merchant.enabled = _enabled;
+        emit MerchantConfigured(_merchantId, _verifiedWeeklyRevenue, _maxSpecifiedPercentage, _factorForNewSwipes, _enabled);
+    }
 
-        emit MerchantConfigured(
-            _merchantId,
-            _merchantLimit,
-            _factorBps,
-            _outstandingPrincipal,
-            _outstandingFactor,
-            _dailySpent,
-            _dailyLimit,
-            _enabled
+    // ========================================================
+    // ================= Internal Functions ===================
+    // ========================================================
+
+    function _calculateRepayment(
+        uint256 _packed,
+        uint256 _verifiedWeeklyRevenue,
+        uint256 _repayAmount
+    ) internal pure returns (uint256 principalRepaid, uint256 factorRepaid) {
+        uint256 principalOutstanding = _packed.getPrincipalOutstanding();
+        uint256 factorRate = _packed.getFactorRate();
+
+        uint256 expectedPaymentAmount = _verifiedWeeklyRevenue * _packed.getSwipePercentage() / ONE_FACTOR_BPS;
+        uint256 paymentAmount = _repayAmount < expectedPaymentAmount ? _repayAmount : expectedPaymentAmount;
+
+        principalRepaid = paymentAmount * ONE_FACTOR_BPS / factorRate;
+        if (principalRepaid > principalOutstanding) {
+            // @audit check rounding issues
+            principalRepaid = principalOutstanding;
+            paymentAmount = principalOutstanding * factorRate / ONE_FACTOR_BPS;
+        }
+
+        factorRepaid = paymentAmount - principalRepaid;
+
+        return (principalRepaid, factorRepaid);
+    }
+
+    function _calculateOverpayment(
+        uint256 _packed,
+        uint256 _repayAmount
+    ) internal pure returns (uint256 principalRepaid, uint256 factorRepaid) {
+        uint256 principalOutstanding = _packed.getPrincipalOutstanding();
+        uint256 factorOutstanding = _packed.getFactorOutstanding();
+
+        if (_packed.getDiscountApplied()) {
+            Require.that(
+                _repayAmount >= principalOutstanding + factorOutstanding,
+                _FILE,
+                "Must fully repay after discount"
+            );
+
+            return (principalOutstanding, factorOutstanding);
+        } else if (principalOutstanding != 0) {
+            uint256 factorRate = _packed.getFactorRate();
+            uint256 paymentToClose = principalOutstanding * factorRate / ONE_FACTOR_BPS;
+
+            uint256 paymentAmount;
+            if (_repayAmount >= paymentToClose) {
+                paymentAmount = paymentToClose;
+                principalRepaid = principalOutstanding;
+            } else {
+                paymentAmount = _repayAmount;
+                principalRepaid = paymentAmount * ONE_FACTOR_BPS / factorRate;
+            }
+
+            factorRepaid = paymentAmount - principalRepaid;
+
+            return (principalRepaid, factorRepaid);
+        } else {
+            return (0, 0);
+        }
+    }
+
+    function _executeMerchantRepayment(
+        MerchantRepaymentInfo memory _info
+    ) internal returns (uint256[] memory) {
+        Merchant storage merchant = merchants[_info.merchantId];
+        uint256 verifiedWeeklyRevenue = merchant.verifiedWeeklyRevenue;
+
+        uint256 totalPrincipalWriteoffs;
+        uint256 totalPrincipalRepaid;
+        uint256 totalFactorRepaid;
+        bytes32 calculatedHash;
+
+        // do standard repayments
+        for (uint256 i; i < _info.swipes.length; ++i) {
+            uint256 packed = _info.swipes[i];
+            calculatedHash = _hashSwipe(calculatedHash, packed);
+
+            if (_info.repayAmount != 0) {
+                (uint256 principalPaid, uint256 factorPaid) = _calculateRepayment(packed, verifiedWeeklyRevenue, _info.repayAmount);
+
+                _info.swipes[i] = packed.decreasePrincipalOutstanding(principalPaid).decreaseFactorOutstanding(factorPaid);
+
+                totalPrincipalRepaid += principalPaid;
+                totalFactorRepaid += factorPaid;
+                _info.repayAmount -= (principalPaid + factorPaid);
+            }
+        }
+
+        Require.that(
+            merchant.openSwipesHash == calculatedHash,
+            _FILE,
+            "Invalid open swipes"
         );
+
+        // apply writeoffs
+        for (uint256 i; i < _info.writeoffs.length; ++i) {
+            WriteOffInfo memory writeoff = _info.writeoffs[i];
+            uint256 packed = _info.swipes[writeoff.swipeIndex];
+
+            // @follow-up Do we want more sanity checks here?
+            Require.that(
+                packed.getSwipeId() == writeoff.swipeId,
+                _FILE,
+                "Invalid swipe index"
+            );
+
+            _info.swipes[writeoff.swipeIndex] = packed
+                .decreasePrincipalOutstanding(writeoff.principalWriteoff)
+                .decreaseFactorOutstanding(writeoff.factorWriteoff)
+                .setDiscountApplied(true);
+            totalPrincipalWriteoffs += writeoff.principalWriteoff;
+        }
+
+        // do overpayments
+        for (uint256 i; i < _info.swipes.length && _info.repayAmount != 0; ++i) {
+            uint256 packed = _info.swipes[i];
+            (uint256 principalPaid, uint256 factorPaid) = _calculateOverpayment(packed, _info.repayAmount);
+
+            _info.swipes[i] = packed.decreasePrincipalOutstanding(principalPaid).decreaseFactorOutstanding(factorPaid);
+
+            totalPrincipalRepaid += principalPaid;
+            totalFactorRepaid += factorPaid;
+            _info.repayAmount -= (principalPaid + factorPaid);
+        }
+
+        // update merchant
+        (
+            merchant.openSwipesHash,
+            merchant.currentTotalSwipePercentage
+        ) = _finalizeSwipes(_info.merchantId, _info.swipes, merchant.currentTotalSwipePercentage);
+        merchant.outstandingPrincipal -= (totalPrincipalWriteoffs + totalPrincipalRepaid);
+
+        emit MerchantRepaid(_info.merchantId, _info.repayAmount, totalPrincipalRepaid, totalFactorRepaid, merchant.outstandingPrincipal);
+
+        // @follow-up Do we want to return this? Adds a good bit of gas but probably makes offchain easier
+        return _info.swipes;
     }
 
-    function getAuthRecord(bytes32 _authId) external view override returns (AuthRecord memory) {
-        return authRecords[_authId];
-    }
-
-    function getMerchantAccount(uint256 _merchantId) external view override returns (MerchantAccountState memory) {
-        return merchantAccounts[_merchantId];
-    }
+    // ========================================================
+    // ==================== View Functions ====================
+    // ========================================================
 
     function calculateBatchDigest(
         uint256 _batchId,
-        uint256[] calldata _merchantIds,
-        uint256[] calldata _amounts
-    ) public view override returns (bytes32) {
+        MerchantRepaymentInfo[] memory _infos
+    ) public view returns (bytes32) {
         return keccak256(
             abi.encode(
                 SETTLEMENT_TYPE_IDENTIFIER,
                 _batchId,
                 address(this),
                 block.chainid,
-                _merchantIds,
-                _amounts
+                _infos
             )
         );
     }
 
     function calculateCreditLimit(
         uint256 _merchantId
-    ) internal returns (uint256) {
-        MerchantAccountState storage merchant = merchantAccounts[_merchantId];
+    ) public view returns (uint256) {
+        Merchant storage merchant = merchants[_merchantId];
 
         return merchant.verifiedWeeklyRevenue * merchant.maxSpecifiedPercentage * 52 / merchant.factorForNewSwipes;
     }
@@ -415,7 +530,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     // ========================================================
     // ================== Internal Functions ==================
     // ========================================================
-
 
     function _ownerSetRelayer(address _relayer, bool _allowed) internal {
         Require.that(
@@ -456,52 +570,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         emit StewardsVaultUpdated(_stewardsVaultOwner, _stewardsVaultAccountNumber);
     }
 
-    function _applyRepayments(
-        uint256[] calldata _merchantIds,
-        uint256[] calldata _amounts
-    ) internal {
-        uint256 length = _merchantIds.length;
-
-        for (uint256 i; i < length; ++i) {
-            uint256 merchantId = _merchantIds[i];
-            uint256 paymentAmount = _amounts[i];
-            MerchantAccountState storage acct = merchantAccounts[merchantId];
-
-            uint256 principalPaid;
-            uint256 factorPaid;
-
-            if (acct.factorBps > 0) {
-                // @follow-up Do we round in favor of principal or factor?
-                principalPaid = (paymentAmount * ONE_FACTOR_BPS) / acct.factorBps;
-                factorPaid = paymentAmount - principalPaid;
-            } else {
-                principalPaid = paymentAmount;
-                factorPaid = 0;
-            }
-
-            if (principalPaid > acct.outstandingPrincipal) {
-                principalPaid = acct.outstandingPrincipal;
-                factorPaid = paymentAmount > principalPaid ? paymentAmount - principalPaid : 0;
-            }
-            if (factorPaid > acct.outstandingFactor) {
-                // @follow-up What if this makes paymentAmount not equal principalPaid + factorPaid? What to do with leftover USDC
-                factorPaid = acct.outstandingFactor;
-            }
-
-            acct.outstandingPrincipal -= principalPaid;
-            acct.outstandingFactor -= factorPaid;
-
-            emit MerchantRepaid(
-                merchantId,
-                paymentAmount,
-                principalPaid,
-                factorPaid,
-                acct.outstandingPrincipal,
-                acct.outstandingFactor
-            );
-        }
-    }
-
     function _declineAuth(
         bytes32 _authId,
         uint256 _merchantId,
@@ -524,13 +592,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         return (AuthStatus.DECLINED, _reason);
     }
 
-    function _getPrincipalOutstanding(
-        uint256 _packed
-    ) internal pure returns (uint64) {
-        return uint64(_packed >> PRINCIPAL_OFFSET);
-    }
-
-
     function _hashSwipe(bytes32 _previousHash, uint256 _packedSwipe) internal pure returns (bytes32 result) {
         // Both words fit in the 64-byte scratch space, so no new memory is allocated.
         assembly {
@@ -540,38 +601,32 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         }
     }
 
-    function _calculateHash(uint256[] memory _swipes) internal pure returns (bytes32 newHash) {
-        uint256 length = _swipes.length;
-
-        for (uint256 i; i < length;) {
+    function _finalizeSwipes(
+        uint256 _merchantId,
+        uint256[] memory _swipes,
+        uint32 _currentSwipeTotal
+    ) internal returns (bytes32 newHash, uint32 newTotalSwipePercentage) {
+        for (uint256 i; i < _swipes.length; ++i) {
             uint256 packed = _swipes[i];
 
-            if (_getPrincipalOutstanding(packed) == 0) {
-                // emit swipe closed
-            } else {
-                newHash = _hashSwipe(newHash, packed);
+            if (packed.getPrincipalOutstanding() == 0 && packed.getFactorOutstanding() == 0) {
+                emit MCAClosed(_merchantId, packed.getSwipeId());
+                _currentSwipeTotal -= packed.getSwipePercentage();
+                continue;
             }
 
-            unchecked {
-                ++i;
-            }
+            Require.that(
+                !packed.getDiscountApplied(),
+                _FILE,
+                "Swipe not closed after discount",
+                packed.getSwipeId()
+            );
+
+            newHash = _hashSwipe(newHash, packed);
         }
-    }
 
-    function _packSwipe(
-        uint24 _index,
-        uint64 _amount,
-        uint64 _principalOutstanding,
-        uint32 _factorRate,
-        uint32 _swipePercentage
-    ) internal pure returns (uint256) {
-        return (uint256(_index) << INDEX_OFFSET)
-            | (uint256(_amount) << AMOUNT_OFFSET)
-            | (uint256(_principalOutstanding) << PRINCIPAL_OFFSET)
-            | (uint256(_factorRate) << FACTOR_RATE_OFFSET)
-            | (uint256(_swipePercentage) << SWIPE_PERCENTAGE_OFFSET);
+        return (newHash, _currentSwipeTotal);
     }
-
 
     function _calculateSwipePercentage(
         uint256 _amount,
@@ -579,5 +634,12 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         uint256 _verifiedWeeklyRevenue
     ) internal pure returns (uint256) {
         return _amount * _factorRate / _verifiedWeeklyRevenue / 52;
+    }
+
+    function _calculateFactorAmount(
+        uint256 _amount,
+        uint256 _factorRate
+    ) internal pure returns (uint256) {
+        return _amount * (_factorRate - ONE_FACTOR_BPS) / ONE_FACTOR_BPS;
     }
 }

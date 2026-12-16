@@ -47,7 +47,7 @@ interface IStewardsRainAuthRouter is IRouterBase {
         VELOCITY_LIMIT_EXCEEDED
     }
 
-    struct MerchantAccountState {
+    struct Merchant {
         uint256 verifiedWeeklyRevenue;
         uint256 maxSpecifiedPercentage;
         uint32 factorForNewSwipes;
@@ -66,18 +66,19 @@ interface IStewardsRainAuthRouter is IRouterBase {
     }
 
     struct Swipe {
-        uint24 index;
-        uint64 amount;
-        uint64 principalOutstanding;
+        uint24 swipeId;
+        uint48 amount;
+        uint48 principalOutstanding;
+        uint48 factorOutstanding;
         uint32 factorRate;
         uint32 swipePercentage;
+        bool discountApplied; // if true, the swipe must be closed out in same transaction
     }
-
-    struct MerchantRepaymentInfo {
-        uint256 merchantId;
-        uint256 repayAmount;
-        uint256 principalReduction;
-        RepaymentAuthParams authParams;
+    struct WriteOffInfo {
+        uint24 swipeIndex;
+        uint24 swipeId;
+        uint48 principalWriteoff;
+        uint48 factorWriteoff; 
     }
 
     struct RepaymentAuthParams {
@@ -87,6 +88,13 @@ interface IStewardsRainAuthRouter is IRouterBase {
         uint8 v;
         bytes32 r;
         bytes32 s;
+    }
+
+    struct MerchantRepaymentInfo {
+        uint256 merchantId;
+        uint256[] swipes;
+        uint256 repayAmount;
+        WriteOffInfo[] writeoffs;
     }
 
     struct AuthRecord {
@@ -107,14 +115,30 @@ interface IStewardsRainAuthRouter is IRouterBase {
     event RainFloatUpdated(address oldFloat, address newFloat);
     event StewardsVaultUpdated(address vaultOwner, uint256 vaultAccountNumber);
 
+    event MCAOpened(
+        uint256 indexed merchantId,
+        uint24 swipeId,
+        uint48 amount,
+        uint32 factorRate,
+        uint32 swipePercentage
+    );
+
+    event MCAClosed(
+        uint256 indexed merchantId,
+        uint24 swipeId
+    );
+
+    event MCAWriteoff(
+        uint24 indexed swipeId,
+        uint48 principalWriteoff,
+        uint48 factorWriteoff
+    );
+
     event MerchantConfigured(
         uint256 indexed merchantId,
-        uint256 merchantLimit,
-        uint256 factorBps,
-        uint256 outstandingPrincipal,
-        uint256 outstandingFactor,
-        uint256 dailySpent,
-        uint256 dailyLimit,
+        uint256 verifiedWeeklyRevenue,
+        uint256 maxSpecifiedPercentage,
+        uint32 factorForNewSwipes,
         bool enabled
     );
 
@@ -147,8 +171,7 @@ interface IStewardsRainAuthRouter is IRouterBase {
         uint256 repaymentAmount,
         uint256 principalPaid,
         uint256 factorPaid,
-        uint256 remainingPrincipal,
-        uint256 remainingFactor
+        uint256 remainingPrincipal
     );
 
     event BatchRepaid(
@@ -177,77 +200,77 @@ interface IStewardsRainAuthRouter is IRouterBase {
     // ==================== Admin Functions ===================
     // ========================================================
 
-    function ownerSetVerifiedWeeklyRevenue(
-        uint256 _merchantId,
-        uint256 _verifiedWeeklyRevenue
-    ) external;
+    // function ownerSetVerifiedWeeklyRevenue(
+    //     uint256 _merchantId,
+    //     uint256 _verifiedWeeklyRevenue
+    // ) external;
 
-    function ownerSetFactorRate(
-        uint256 _merchantId,
-        uint256 _factorRate
-    ) external;
+    // function ownerSetFactorRate(
+    //     uint256 _merchantId,
+    //     uint256 _factorRate
+    // ) external;
 
-    function ownerSetMaxSpecifiedPercentage(
-        uint256 _merchantId,
-        uint256 _maxSpecifiedPercentage
-    ) external;
+    // function ownerSetMaxSpecifiedPercentage(
+    //     uint256 _merchantId,
+    //     uint256 _maxSpecifiedPercentage
+    // ) external;
 
-    // ========================================================
-    // ================== External Functions ==================
-    // ========================================================
+    // // ========================================================
+    // // ================== External Functions ==================
+    // // ========================================================
 
-    function initialize(
-        address _relayer,
-        address _rainFloat,
-        address _stewardsVaultOwner,
-        uint256 _stewardsVaultAccountNumber
-    ) external;
+    // function initialize(
+    //     address _relayer,
+    //     address _rainFloat,
+    //     address _stewardsVaultOwner,
+    //     uint256 _stewardsVaultAccountNumber
+    // ) external;
 
-    // checks if current credit limit - holds > amount
-    // places a hold on the funds for the merchant account
-    function fundAuth(
-        bytes32 _authId,
-        uint256 _merchantId,
-        uint256 _amount,
-        bytes32 _authHash
-    ) external returns (AuthStatus status, DeclineReason reason);
+    // // checks if current credit limit - holds > amount
+    // // places a hold on the funds for the merchant account
+    // function fundAuth(
+    //     bytes32 _authId,
+    //     uint256 _merchantId,
+    //     uint256 _amount,
+    //     bytes32 _authHash
+    // ) external returns (AuthStatus status, DeclineReason reason);
 
-    // reduces the hold from the authId and creates a swipe for the final settle amount
-    // if it's a force payment that had no hold, we just create a swipe
-    function settlePayment(
-        bytes32 _authId,
-        uint256 _merchantId,
-        uint256 _settleAmount
-    ) external;
+    // // reduces the hold from the authId and creates a swipe for the final settle amount
+    // // if it's a force payment that had no hold, we just create a swipe
+    // function settlePayment(
+    //     bytes32 _authId,
+    //     uint256 _merchantId,
+    //     uint256 _settleAmount
+    // ) external;
 
-    function repay(
-        MerchantRepaymentInfo[] memory _repayments
-    ) external;
+    // function repay(
+    //     MerchantRepaymentInfo[] memory _repayments
+    // ) external;
 
-    function repayBatch(
-        uint256 _batchId,
-        MerchantRepaymentInfo[] memory _repayments
-    ) external;
+    // function repayBatch(
+    //     uint256 _batchId,
+    //     MerchantRepaymentInfo[] memory _repayments
+    // ) external;
 
-    // ========================================================
-    // ==================== View Functions ====================
-    // ========================================================
+    // // ========================================================
+    // // ==================== View Functions ====================
+    // // ========================================================
 
-    function calculateBatchDigest(
-        uint256 _batchId,
-        uint256[] calldata _merchantIds,
-        uint256[] calldata _amounts
-    ) external view returns (bytes32);
+    // function calculateBatchDigest(
+    //     uint256 _batchId,
+    //     uint256[] calldata _merchantIds,
+    //     uint256[] calldata _amounts
+    // ) external view returns (bytes32);
 
-    function getAuthRecord(bytes32 _authId) external view returns (AuthRecord memory);
+    // function getAuthRecord(bytes32 _authId) external view returns (AuthRecord memory);
 
-    function isRelayer(address _relayer) external view returns (bool);
+    // function isRelayer(address _relayer) external view returns (bool);
 
-    function isBatchProcessed(uint256 _batchId) external view returns (bool);
+    // function isBatchProcessed(uint256 _batchId) external view returns (bool);
 
-    function rainFloat() external view returns (address);
+    // function rainFloat() external view returns (address);
 
-    function stewardsVaultOwner() external view returns (address);
+    // function stewardsVaultOwner() external view returns (address);
 
-    function stewardsVaultAccountNumber() external view returns (uint256);
+    // function stewardsVaultAccountNumber() external view returns (uint256);
 }
