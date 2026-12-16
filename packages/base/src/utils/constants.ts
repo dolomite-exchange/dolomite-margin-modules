@@ -1405,13 +1405,17 @@ export const BTC_PLACEHOLDER_MAP: Record<
   },
 };
 
+export const DOLO_USDC_KODIAK_POOL_MAP: Record<Network.Berachain, string> = {
+  [Network.Berachain]: '0x19DD581E9d1Bc7c4f24c8f402f2a8B6D3d7016fC',
+};
+
 export const DOLO_WBERA_KODIAK_POOL_MAP: Record<Network.Berachain, string> = {
   [Network.Berachain]: '0xd5980e98a89e2d2361b3be657e8a003c6d3514e3',
 };
 
 export const DOLOMITE_DAO_GNOSIS_SAFE_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
-  [Network.ArbitrumSepolia]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
+  [Network.ArbitrumSepolia]: '0xd6c151c4DD483b78f5b4385d739BFF96F671D32d',
   [Network.Base]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
   [Network.Berachain]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
   [Network.Bnb]: '0x6E939BBAceb45159982A2CAc3a1fcBf7E93Cf682',
@@ -1424,7 +1428,7 @@ export const DOLOMITE_DAO_GNOSIS_SAFE_MAP: Record<Network, string> = {
 
 export const DOLOMITE_FEE_AGENT_GNOSIS_SAFE_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
-  [Network.ArbitrumSepolia]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
+  [Network.ArbitrumSepolia]: '0xd6c151c4DD483b78f5b4385d739BFF96F671D32d',
   [Network.Base]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
   [Network.Berachain]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
   [Network.Bnb]: '0x4D5f0344D245f1D13607e5b61DD317De3b3178b8',
@@ -1847,7 +1851,7 @@ export const GMX_WITHDRAWAL_VAULT_MAP: Record<Network.ArbitrumOne, string> = {
 
 export const GNOSIS_SAFE_MAP: Record<Network, string> = {
   [Network.ArbitrumOne]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',
-  [Network.ArbitrumSepolia]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',
+  [Network.ArbitrumSepolia]: '0xd6c151c4DD483b78f5b4385d739BFF96F671D32d',
   [Network.Base]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',
   [Network.Berachain]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',
   [Network.Bnb]: '0xa75c21C5BE284122a87A37a76cc6C4DD3E55a1D4',

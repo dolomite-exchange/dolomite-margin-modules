@@ -304,7 +304,10 @@ async function doStuffInternal<T extends DolomiteNetwork>(executionFn: () => Pro
       GnosisSafeAbi,
       result.core.hhUser1,
     );
-    const nonce = ((await gnosisSafeContract.functions.nonce()) as BigNumber[])[0].toNumber();
+    let nonce: number = 0;
+    if (await gnosisSafeContract.provider.getCode(gnosisSafeContract.address) !== '0x') {
+      nonce = ((await gnosisSafeContract.functions.nonce()) as BigNumber[])[0].toNumber();
+    }
 
     const packedTransactions = ethers.utils.solidityPack(
       result.upload.transactions.reduce(
