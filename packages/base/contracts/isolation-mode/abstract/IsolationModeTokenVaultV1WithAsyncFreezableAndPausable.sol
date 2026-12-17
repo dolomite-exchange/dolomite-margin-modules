@@ -51,7 +51,7 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
         virtual
         override (IsolationModeTokenVaultV1WithAsyncFreezable, IsolationModeTokenVaultV1WithPausable)
         _depositIntoVaultForDolomiteMarginAsyncFreezableValidator(_toAccountNumber)
-        _depositIntoVaultForDolomiteMarginPausableValidator(_toAccountNumber, _amountWei)
+        _depositIntoVaultForDolomiteMarginPausableValidator(_toAccountNumber, marketId())
     {
         IsolationModeTokenVaultV1._depositIntoVaultForDolomiteMargin(
             _toAccountNumber,
@@ -269,6 +269,10 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
             _inputAmountWei,
             _minOutputAmountWei
         )
+        _addCollateralAndSwapExactInputForOutputPausableValidator(
+            _borrowAccountNumber,
+            _marketIdsPath
+        )
     {
         IsolationModeTokenVaultV1._addCollateralAndSwapExactInputForOutput(
             _fromAccountNumber,
@@ -337,4 +341,25 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
     {
         IsolationModeTokenVaultV1._swapExactInputForOutput(_params);
     }
+
+        // @dev This function calls transferIntoPositionWithUnderlyingToken and then emits an event so we use same modifiers
+    function _openMarginPosition(
+        uint256 _fromAccountNumber,
+        uint256 _toAccountNumber,
+        uint256 _borrowMarketId,
+        uint256 _amountWei
+    )
+        internal
+        virtual
+        override (IsolationModeTokenVaultV1WithAsyncFreezable, IsolationModeTokenVaultV1WithPausable)
+        _transferIntoPositionWithUnderlyingTokenAsyncFreezableValidator(_fromAccountNumber, _toAccountNumber)
+        _transferIntoPositionWithUnderlyingTokenPausableValidator(
+            _fromAccountNumber,
+            _toAccountNumber,
+            _amountWei
+        )
+    {
+        IsolationModeTokenVaultV1._openMarginPosition(_fromAccountNumber, _toAccountNumber, _borrowMarketId, _amountWei);
+    }
+
 }
