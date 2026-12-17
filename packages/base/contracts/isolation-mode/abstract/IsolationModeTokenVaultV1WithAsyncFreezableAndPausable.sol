@@ -262,18 +262,16 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
         internal
         virtual
         override (IsolationModeTokenVaultV1WithAsyncFreezable, IsolationModeTokenVaultV1WithPausable)
-        _addCollateralAndSwapExactInputForOutputAsyncFreezableValidator(
+    {
+        // @dev Did this internal function to avoid stack too deep errors
+        _validateAddCollateralAndSwap(
             _fromAccountNumber,
             _borrowAccountNumber,
             _marketIdsPath,
             _inputAmountWei,
             _minOutputAmountWei
-        )
-        _addCollateralAndSwapExactInputForOutputPausableValidator(
-            _borrowAccountNumber,
-            _marketIdsPath
-        )
-    {
+        );
+
         IsolationModeTokenVaultV1._addCollateralAndSwapExactInputForOutput(
             _fromAccountNumber,
             _borrowAccountNumber,
@@ -360,6 +358,29 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
         )
     {
         IsolationModeTokenVaultV1._openMarginPosition(_fromAccountNumber, _toAccountNumber, _borrowMarketId, _amountWei);
+    }
+
+    function _validateAddCollateralAndSwap(
+        uint256 _fromAccountNumber,
+        uint256 _borrowAccountNumber,
+        uint256[] memory _marketIdsPath,
+        uint256 _inputAmountWei,
+        uint256 _minOutputAmountWei
+    )
+        internal
+        _addCollateralAndSwapExactInputForOutputAsyncFreezableValidator(
+            _fromAccountNumber,
+            _borrowAccountNumber,
+            _marketIdsPath,
+            _inputAmountWei,
+            _minOutputAmountWei
+        )
+        _addCollateralAndSwapExactInputForOutputPausableValidator(
+            _borrowAccountNumber,
+            _marketIdsPath
+        )
+    {
+        // Validation is performed by the modifiers.
     }
 
 }
