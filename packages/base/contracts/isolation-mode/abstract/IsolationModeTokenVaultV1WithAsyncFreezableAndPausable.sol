@@ -285,38 +285,20 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
     }
 
     function _swapExactInputForOutputAndRemoveCollateral(
-        uint256 _toAccountNumber,
-        uint256 _borrowAccountNumber,
-        uint256[] calldata _marketIdsPath,
-        uint256 _inputAmountWei,
-        uint256 _minOutputAmountWei,
-        IGenericTraderProxyV2.TraderParam[] memory _tradersPath,
-        IDolomiteMargin.AccountInfo[] memory _makerAccounts,
-        IGenericTraderProxyV2.UserConfig memory _userConfig
+        uint256 /* _toAccountNumber */,
+        uint256 /* _borrowAccountNumber */,
+        uint256[] calldata /* _marketIdsPath */,
+        uint256 /* _inputAmountWei */,
+        uint256 /* _minOutputAmountWei */,
+        IGenericTraderProxyV2.TraderParam[] memory /* _tradersPath */,
+        IDolomiteMargin.AccountInfo[] memory /* _makerAccounts */,
+        IGenericTraderProxyV2.UserConfig memory /* _userConfig */
     )
         internal
         virtual
         override (IsolationModeTokenVaultV1WithAsyncFreezable, IsolationModeTokenVaultV1WithPausable)
-        _swapExactInputForOutputAndRemoveCollateralAsyncFreezableValidator(
-            _borrowAccountNumber,
-            _marketIdsPath,
-            _inputAmountWei,
-            _minOutputAmountWei
-        )
-        _swapExactInputForOutputAndRemoveCollateralPausableValidator(
-            _borrowAccountNumber
-        )
     {
-        IsolationModeTokenVaultV1._swapExactInputForOutputAndRemoveCollateral(
-            _toAccountNumber,
-            _borrowAccountNumber,
-            _marketIdsPath,
-            _inputAmountWei,
-            _minOutputAmountWei,
-            _tradersPath,
-            _makerAccounts,
-            _userConfig
-        );
+        revert("Not implemented for async freezable");
     }
 
     function _swapExactInputForOutput(
