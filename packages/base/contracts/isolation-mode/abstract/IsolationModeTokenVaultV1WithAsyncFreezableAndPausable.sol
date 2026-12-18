@@ -51,7 +51,7 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
         virtual
         override (IsolationModeTokenVaultV1WithAsyncFreezable, IsolationModeTokenVaultV1WithPausable)
         _depositIntoVaultForDolomiteMarginAsyncFreezableValidator(_toAccountNumber)
-        _depositIntoVaultForDolomiteMarginPausableValidator(_toAccountNumber, _amountWei)
+        _depositIntoVaultForDolomiteMarginPausableValidator(_toAccountNumber, marketId())
     {
         IsolationModeTokenVaultV1._depositIntoVaultForDolomiteMargin(
             _toAccountNumber,
@@ -262,14 +262,16 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
         internal
         virtual
         override (IsolationModeTokenVaultV1WithAsyncFreezable, IsolationModeTokenVaultV1WithPausable)
-        _addCollateralAndSwapExactInputForOutputAsyncFreezableValidator(
+    {
+        // @dev Did this internal function to avoid stack too deep errors
+        _validateAddCollateralAndSwap(
             _fromAccountNumber,
             _borrowAccountNumber,
             _marketIdsPath,
             _inputAmountWei,
             _minOutputAmountWei
-        )
-    {
+        );
+
         IsolationModeTokenVaultV1._addCollateralAndSwapExactInputForOutput(
             _fromAccountNumber,
             _borrowAccountNumber,
@@ -283,38 +285,20 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
     }
 
     function _swapExactInputForOutputAndRemoveCollateral(
-        uint256 _toAccountNumber,
-        uint256 _borrowAccountNumber,
-        uint256[] calldata _marketIdsPath,
-        uint256 _inputAmountWei,
-        uint256 _minOutputAmountWei,
-        IGenericTraderProxyV2.TraderParam[] memory _tradersPath,
-        IDolomiteMargin.AccountInfo[] memory _makerAccounts,
-        IGenericTraderProxyV2.UserConfig memory _userConfig
+        uint256 /* _toAccountNumber */,
+        uint256 /* _borrowAccountNumber */,
+        uint256[] calldata /* _marketIdsPath */,
+        uint256 /* _inputAmountWei */,
+        uint256 /* _minOutputAmountWei */,
+        IGenericTraderProxyV2.TraderParam[] memory /* _tradersPath */,
+        IDolomiteMargin.AccountInfo[] memory /* _makerAccounts */,
+        IGenericTraderProxyV2.UserConfig memory /* _userConfig */
     )
         internal
         virtual
         override (IsolationModeTokenVaultV1WithAsyncFreezable, IsolationModeTokenVaultV1WithPausable)
-        _swapExactInputForOutputAndRemoveCollateralAsyncFreezableValidator(
-            _borrowAccountNumber,
-            _marketIdsPath,
-            _inputAmountWei,
-            _minOutputAmountWei
-        )
-        _swapExactInputForOutputAndRemoveCollateralPausableValidator(
-            _borrowAccountNumber
-        )
     {
-        IsolationModeTokenVaultV1._swapExactInputForOutputAndRemoveCollateral(
-            _toAccountNumber,
-            _borrowAccountNumber,
-            _marketIdsPath,
-            _inputAmountWei,
-            _minOutputAmountWei,
-            _tradersPath,
-            _makerAccounts,
-            _userConfig
-        );
+        revert("Not implemented for async freezable");
     }
 
     function _swapExactInputForOutput(
@@ -337,4 +321,48 @@ abstract contract IsolationModeTokenVaultV1WithAsyncFreezableAndPausable is
     {
         IsolationModeTokenVaultV1._swapExactInputForOutput(_params);
     }
+
+        // @dev This function calls transferIntoPositionWithUnderlyingToken and then emits an event so we use same modifiers
+    function _openMarginPosition(
+        uint256 _fromAccountNumber,
+        uint256 _toAccountNumber,
+        uint256 _borrowMarketId,
+        uint256 _amountWei
+    )
+        internal
+        virtual
+        override (IsolationModeTokenVaultV1WithAsyncFreezable, IsolationModeTokenVaultV1WithPausable)
+        _transferIntoPositionWithUnderlyingTokenAsyncFreezableValidator(_fromAccountNumber, _toAccountNumber)
+        _transferIntoPositionWithUnderlyingTokenPausableValidator(
+            _fromAccountNumber,
+            _toAccountNumber,
+            _amountWei
+        )
+    {
+        IsolationModeTokenVaultV1._openMarginPosition(_fromAccountNumber, _toAccountNumber, _borrowMarketId, _amountWei);
+    }
+
+    function _validateAddCollateralAndSwap(
+        uint256 _fromAccountNumber,
+        uint256 _borrowAccountNumber,
+        uint256[] memory _marketIdsPath,
+        uint256 _inputAmountWei,
+        uint256 _minOutputAmountWei
+    )
+        internal
+        _addCollateralAndSwapExactInputForOutputAsyncFreezableValidator(
+            _fromAccountNumber,
+            _borrowAccountNumber,
+            _marketIdsPath,
+            _inputAmountWei,
+            _minOutputAmountWei
+        )
+        _addCollateralAndSwapExactInputForOutputPausableValidator(
+            _borrowAccountNumber,
+            _marketIdsPath
+        )
+    {
+        // Validation is performed by the modifiers.
+    }
+
 }
