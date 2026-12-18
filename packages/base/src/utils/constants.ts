@@ -4,6 +4,7 @@ import { BigNumber, BigNumberish, ethers } from 'ethers';
 import { CoreProtocolType } from '../../test/utils/setup';
 import { IERC20 } from '../types';
 import { DolomiteNetwork, Network } from './no-deps-constants';
+import { parseEther } from 'ethers/lib/utils';
 
 export interface AccountStruct {
   owner: string;
@@ -2449,8 +2450,6 @@ export const SIZE_WETH_V3_POOL_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0x123d123c6f062f7f5a6e82c396b34f1929125bf3',
 };
 
-export const SLIPPAGE_TOLERANCE_FOR_PAUSE_SENTINEL = BigNumber.from('70000000000000000');
-
 export const UMAMI_CONFIGURATOR_MAP: Record<Network.ArbitrumOne, string> = {
   [Network.ArbitrumOne]: '0x4e5645bee4eD80C6FEe04DCC15D14A3AC956748A',
 };
@@ -3086,7 +3085,6 @@ export const CHAINSIGHT_KEYS_MAP: Record<DolomiteNetwork, Record<string, Chainsi
   [Network.Ink]: {},
   [Network.Mantle]: {},
   [Network.Sepolia]: {},
-  [Network.Sepolia]: {},
   [Network.XLayer]: {},
 };
 
@@ -3365,6 +3363,15 @@ export const REDSTONE_PRICE_AGGREGATORS_MAP: Record<RedstoneNetworks, Record<str
     },
   },
 };
+
+// ************************* Constant Values *************************
+
+export const DOLOMITE_RAKE_PERCENTAGE = parseEther('.1');
+
+export const PARTIAL_LIQUIDATION_THRESHOLD = parseEther('.95');
+
+export const SLIPPAGE_TOLERANCE_FOR_PAUSE_SENTINEL = BigNumber.from('70000000000000000');
+
 
 function reverseAddress(address: string): string {
   return ethers.utils.getAddress(`0x${address.toLowerCase().substring(2).split('').reverse().join('')}`);

@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { parseEther } from 'ethers/lib/utils';
 import { DolomiteRegistryImplementation, RegistryProxy } from '../../src/types';
 import { Network } from '../../src/utils/no-deps-constants';
 import { revertToSnapshotAndCapture, snapshot } from '../utils';
@@ -18,13 +19,20 @@ describe('RegistryProxy', () => {
   before(async () => {
     core = await setupCoreProtocol(getDefaultCoreProtocolConfig(Network.ArbitrumOne));
     implementation = await createDolomiteRegistryImplementation();
-    const calldata = await implementation.populateTransaction.initialize(
-      core.genericTraderProxy!.address,
-      core.expiry!.address,
-      core.constants.slippageToleranceForPauseSentinel,
-      core.liquidatorAssetRegistry.address,
-      core.eventEmitterRegistryProxy.address,
-    );
+    const calldata = await implementation.populateTransaction.initialize({
+      borrowPositionProxy: core.borrowPositionProxyV2.address,
+      genericTraderProxy: core.genericTraderProxy.address,
+      expiry: core.expiry.address,
+      slippageToleranceForPauseSentinel: core.constants.slippageToleranceForPauseSentinel,
+      liquidatorAssetRegistry: core.liquidatorAssetRegistry.address,
+      eventEmitter: core.eventEmitterRegistryProxy.address,
+      dolomiteAccountRegistry: core.dolomiteAccountRegistry.address,
+      treasury: core.gnosisSafeAddress,
+      dao: core.governanceAddress,
+      feeAgent: core.hhUser4.address,
+      dolomiteRake: { value: parseEther('0.10') },
+      partialLiquidationThreshold: { value: parseEther('0.95') },
+    });
     registry = await createRegistryProxy(implementation.address, calldata.data!, core);
 
     snapshotId = await snapshot();
