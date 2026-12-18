@@ -11,6 +11,8 @@ import {
   DOLOMITE_FEE_AGENT_GNOSIS_SAFE_MAP,
   GNOSIS_SAFE_MAP,
   SLIPPAGE_TOLERANCE_FOR_PAUSE_SENTINEL,
+  PARTIAL_LIQUIDATION_THRESHOLD,
+  DOLOMITE_RAKE_PERCENTAGE
 } from '../../../../../base/src/utils/constants';
 import { getRegistryProxyConstructorParams } from '../../../../../base/src/utils/constructors/dolomite';
 import { DolomiteNetwork } from '../../../../../base/src/utils/no-deps-constants';
@@ -34,18 +36,20 @@ export async function deployDolomiteRegistry<T extends DolomiteNetwork>(
     dolomiteRegistryImplementationAddress,
     hhUser1,
   );
-  const registryImplementationCalldata = await registryImplementation.populateTransaction.initialize(
-    CoreDeployments.BorrowPositionProxyV2[network].address,
-    CoreDeployments.GenericTraderProxyV1[network].address,
-    CoreDeployments.Expiry[network].address,
-    SLIPPAGE_TOLERANCE_FOR_PAUSE_SENTINEL,
-    CoreDeployments.LiquidatorAssetRegistry[network].address,
-    eventEmitterProxyAddress,
-    dolomiteAccountRegistryProxy.address,
-    GNOSIS_SAFE_MAP[network],
-    DOLOMITE_DAO_GNOSIS_SAFE_MAP[network],
-    DOLOMITE_FEE_AGENT_GNOSIS_SAFE_MAP[network],
-  );
+  const registryImplementationCalldata = await registryImplementation.populateTransaction.initialize({
+    borrowPositionProxy: CoreDeployments.BorrowPositionProxyV2[network].address,
+    genericTraderProxy: CoreDeployments.GenericTraderProxyV1[network].address,
+    expiry: CoreDeployments.Expiry[network].address,
+    slippageToleranceForPauseSentinel: SLIPPAGE_TOLERANCE_FOR_PAUSE_SENTINEL,
+    liquidatorAssetRegistry: CoreDeployments.LiquidatorAssetRegistry[network].address,
+    eventEmitter: eventEmitterProxyAddress,
+    dolomiteAccountRegistry: dolomiteAccountRegistryProxy.address,
+    treasury: GNOSIS_SAFE_MAP[network],
+    dao: DOLOMITE_DAO_GNOSIS_SAFE_MAP[network],
+    feeAgent: DOLOMITE_FEE_AGENT_GNOSIS_SAFE_MAP[network],
+    dolomiteRake: { value: DOLOMITE_RAKE_PERCENTAGE },
+    partialLiquidationThreshold: { value: PARTIAL_LIQUIDATION_THRESHOLD },
+  });
   const dolomiteRegistryAddress = await deployContractAndSave(
     'RegistryProxy',
     getRegistryProxyConstructorParams(

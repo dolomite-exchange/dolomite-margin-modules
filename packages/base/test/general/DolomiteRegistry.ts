@@ -21,22 +21,24 @@ describe('DolomiteRegistryImplementation', () => {
 
   before(async () => {
     core = await setupCoreProtocol({
-      blockNumber: 274_000_000,
+      blockNumber: 534_500_000,
       network: Network.ArbitrumOne,
     });
     implementation = await createDolomiteRegistryImplementation();
-    const calldata = await implementation.populateTransaction.initialize(
-      core.borrowPositionProxyV2.address,
-      core.genericTraderProxy.address,
-      core.expiry.address,
-      core.constants.slippageToleranceForPauseSentinel,
-      core.liquidatorAssetRegistry.address,
-      core.eventEmitterRegistryProxy.address,
-      core.dolomiteAccountRegistry.address,
-      core.gnosisSafeAddress,
-      core.governanceAddress,
-      core.hhUser4.address
-    );
+    const calldata = await implementation.populateTransaction.initialize({
+      borrowPositionProxy: core.borrowPositionProxyV2.address,
+      genericTraderProxy: core.genericTraderProxy.address,
+      expiry: core.expiry.address,
+      slippageToleranceForPauseSentinel: core.constants.slippageToleranceForPauseSentinel,
+      liquidatorAssetRegistry: core.liquidatorAssetRegistry.address,
+      eventEmitter: core.eventEmitterRegistryProxy.address,
+      dolomiteAccountRegistry: core.dolomiteAccountRegistry.address,
+      treasury: core.gnosisSafeAddress,
+      dao: core.governanceAddress,
+      feeAgent: core.hhUser4.address,
+      dolomiteRake: { value: parseEther('0.10') },
+      partialLiquidationThreshold: { value: parseEther('0.95') },
+    });
     const registryProxy = await createRegistryProxy(implementation.address, calldata.data!, core);
     registry = DolomiteRegistryImplementation__factory.connect(registryProxy.address, core.governance);
 
@@ -49,6 +51,7 @@ describe('DolomiteRegistryImplementation', () => {
 
   describe('#initialize', () => {
     it('should initialize variables properly', async () => {
+      expect(await registry.borrowPositionProxy()).to.equal(core.borrowPositionProxyV2.address);
       expect(await registry.genericTraderProxy()).to.equal(core.genericTraderProxy.address);
       expect(await registry.expiry()).to.equal(core.expiry.address);
       expect(await registry.slippageToleranceForPauseSentinel()).to.equal(
@@ -56,23 +59,30 @@ describe('DolomiteRegistryImplementation', () => {
       );
       expect(await registry.liquidatorAssetRegistry()).to.equal(core.liquidatorAssetRegistry.address);
       expect(await registry.eventEmitter()).to.equal(core.eventEmitterRegistryProxy.address);
+      expect(await registry.dolomiteAccountRegistry()).to.equal(core.dolomiteAccountRegistry.address);
+      expect(await registry.treasury()).to.equal(core.gnosisSafeAddress);
+      expect(await registry.dao()).to.equal(core.governanceAddress);
       expect(await registry.feeAgent()).to.equal(core.hhUser4.address);
+      expect((await registry.dolomiteRake()).value).to.equal(parseEther('0.10'));
+      expect((await registry.partialLiquidationThreshold()).value).to.equal(parseEther('0.95'));
     });
 
     it('should fail to initialize if already initialized', async () => {
       await expectThrow(
-        registry.initialize(
-          core.borrowPositionProxyV2.address,
-          core.genericTraderProxy.address,
-          core.expiry.address,
-          core.constants.slippageToleranceForPauseSentinel,
-          core.liquidatorAssetRegistry.address,
-          core.eventEmitterRegistryProxy.address,
-          core.dolomiteAccountRegistry.address,
-          core.gnosisSafeAddress,
-          core.governanceAddress,
-          core.hhUser4.address
-        ),
+        registry.initialize({
+          borrowPositionProxy: core.borrowPositionProxyV2.address,
+          genericTraderProxy: core.genericTraderProxy.address,
+          expiry: core.expiry.address,
+          slippageToleranceForPauseSentinel: core.constants.slippageToleranceForPauseSentinel,
+          liquidatorAssetRegistry: core.liquidatorAssetRegistry.address,
+          eventEmitter: core.eventEmitterRegistryProxy.address,
+          dolomiteAccountRegistry: core.dolomiteAccountRegistry.address,
+          treasury: core.gnosisSafeAddress,
+          dao: core.governanceAddress,
+          feeAgent: core.hhUser4.address,
+          dolomiteRake: { value: parseEther('0.10') },
+          partialLiquidationThreshold: { value: parseEther('0.95') },
+        }),
         'Initializable: contract is already initialized',
       );
     });

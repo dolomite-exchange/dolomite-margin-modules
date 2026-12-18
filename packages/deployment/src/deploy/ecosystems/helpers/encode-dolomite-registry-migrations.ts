@@ -7,6 +7,7 @@ import {
   RegistryProxy,
 } from 'packages/base/src/types';
 import { isArraysEqual } from 'packages/base/src/utils';
+import { DOLOMITE_RAKE_PERCENTAGE, PARTIAL_LIQUIDATION_THRESHOLD } from '../../../../../base/src/utils/constants';
 import { DolomiteNetwork } from '../../../../../base/src/utils/no-deps-constants';
 import { CoreProtocolType } from '../../../../../base/test/utils/setup';
 import { ModuleDeployments } from '../../../utils';
@@ -145,6 +146,41 @@ export async function encodeDolomiteRegistryMigrations<T extends DolomiteNetwork
       await prettyPrintEncodedDataWithTypeSafety(core, { dolomiteRegistry }, 'dolomiteRegistry', 'ownerSetFeeAgent', [
         core.feeAgentAddress,
       ]),
+    );
+  }
+
+  let needsDolomiteRakeEncoding = true;
+  try {
+    const foundDolomiteRake = await dolomiteRegistry.dolomiteRake();
+    needsDolomiteRakeEncoding = !foundDolomiteRake.value.eq(DOLOMITE_RAKE_PERCENTAGE);
+  } catch (e) {}
+  if (needsDolomiteRakeEncoding) {
+    transactions.push(
+      await prettyPrintEncodedDataWithTypeSafety(
+        core,
+        { dolomiteRegistry },
+        'dolomiteRegistry',
+        'ownerSetDolomiteRake',
+        [{ value: DOLOMITE_RAKE_PERCENTAGE }],
+      ),
+    );
+  }
+
+  let needsPartialLiquidationThresholdEncoding = true;
+  try {
+    const foundPartialLiquidationThreshold = await dolomiteRegistry.partialLiquidationThreshold();
+    needsPartialLiquidationThresholdEncoding =
+      !foundPartialLiquidationThreshold.value.eq(PARTIAL_LIQUIDATION_THRESHOLD);
+  } catch (e) {}
+  if (needsPartialLiquidationThresholdEncoding) {
+    transactions.push(
+      await prettyPrintEncodedDataWithTypeSafety(
+        core,
+        { dolomiteRegistry },
+        'dolomiteRegistry',
+        'ownerSetPartialLiquidationThreshold',
+        [{ value: PARTIAL_LIQUIDATION_THRESHOLD }],
+      ),
     );
   }
 

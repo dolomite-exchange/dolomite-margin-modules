@@ -75,30 +75,38 @@ contract DolomiteRegistryImplementation is
     bytes32 private constant _TRUSTED_INTERNAL_TRADERS_SLOT = bytes32(uint256(keccak256("eip1967.proxy.trustedInternalTraders")) - 1); // solhint-disable-line max-line-length
     bytes32 private constant _ISOLATION_MODE_STORAGE_SLOT = bytes32(uint256(keccak256("eip1967.proxy.isolationModeStorage")) - 1); // solhint-disable-line max-line-length
 
+    // ===================== Structs =====================
+
+    struct InitializeParams {
+        address borrowPositionProxy;
+        address genericTraderProxy;
+        address expiry;
+        uint256 slippageToleranceForPauseSentinel;
+        address liquidatorAssetRegistry;
+        address eventEmitter;
+        address dolomiteAccountRegistry;
+        address treasury;
+        address dao;
+        address feeAgent;
+        IDolomiteStructs.Decimal dolomiteRake;
+        IDolomiteStructs.Decimal partialLiquidationThreshold;
+    }
+
     // ==================== Constructor ====================
 
-    function initialize(
-        address _borrowPositionProxy,
-        address _genericTraderProxy,
-        address _expiry,
-        uint256 _slippageToleranceForPauseSentinel,
-        address _liquidatorAssetRegistry,
-        address _eventEmitter,
-        address _dolomiteAccountRegistry,
-        address _treasury,
-        address _dao,
-        address _feeAgent
-    ) external initializer {
-        _ownerSetBorrowPositionProxy(_borrowPositionProxy);
-        _ownerSetGenericTraderProxy(_genericTraderProxy);
-        _ownerSetExpiry(_expiry);
-        _ownerSetSlippageToleranceForPauseSentinel(_slippageToleranceForPauseSentinel);
-        _ownerSetLiquidatorAssetRegistry(_liquidatorAssetRegistry);
-        _ownerSetEventEmitter(_eventEmitter);
-        _ownerSetDolomiteAccountRegistry(_dolomiteAccountRegistry);
-        _ownerSetTreasury(_treasury);
-        _ownerSetDao(_dao);
-        _ownerSetFeeAgent(_feeAgent);
+    function initialize(InitializeParams calldata _params) external initializer {
+        _ownerSetBorrowPositionProxy(_params.borrowPositionProxy);
+        _ownerSetGenericTraderProxy(_params.genericTraderProxy);
+        _ownerSetExpiry(_params.expiry);
+        _ownerSetSlippageToleranceForPauseSentinel(_params.slippageToleranceForPauseSentinel);
+        _ownerSetLiquidatorAssetRegistry(_params.liquidatorAssetRegistry);
+        _ownerSetEventEmitter(_params.eventEmitter);
+        _ownerSetDolomiteAccountRegistry(_params.dolomiteAccountRegistry);
+        _ownerSetTreasury(_params.treasury);
+        _ownerSetDao(_params.dao);
+        _ownerSetFeeAgent(_params.feeAgent);
+        _ownerSetDolomiteRake(_params.dolomiteRake);
+        _ownerSetPartialLiquidationThreshold(_params.partialLiquidationThreshold);
     }
 
     // ===================== Functions =====================

@@ -79,6 +79,10 @@ contract LiquidatorProxyV1 is ProxyContractHelpers, HasLiquidatorRegistry, OnlyD
     // =================== Admin Functions ============
     // ================================================
 
+    function initialize() external initializer {
+        __ReentrancyGuard_init();
+    }
+
     function ownerSetWhitelistedLiquidator(
         address _liquidator,
         bool _isWhitelisted

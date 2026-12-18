@@ -2,7 +2,7 @@ import { BalanceCheckFlag } from '@dolomite-exchange/dolomite-margin';
 import { expect } from 'chai';
 import { BigNumber } from 'ethers';
 import { parseEther } from 'ethers/lib/utils';
-import { LiquidatorProxyV1, LiquidatorProxyV1__factory } from 'packages/base/src/types';
+import { LiquidatorProxyV1, LiquidatorProxyV1__factory, RegistryProxy } from 'packages/base/src/types';
 import {
   createContractWithAbi,
   depositIntoDolomiteMargin,
@@ -11,7 +11,7 @@ import { MAX_UINT_256_BI, Network, ONE_ETH_BI, ZERO_BI } from 'packages/base/src
 import { revertToSnapshotAndCapture, snapshot } from '../utils';
 import { expectEvent, expectProtocolBalance, expectThrow } from '../utils/assertions';
 import { CoreProtocolArbitrumOne } from '../utils/core-protocols/core-protocol-arbitrum-one';
-import { createAndUpgradeDolomiteRegistry } from '../utils/dolomite';
+import { createAndUpgradeDolomiteRegistry, createRegistryProxy } from '../utils/dolomite';
 import {
   disableInterestAccrual,
   setupCoreProtocol,
@@ -28,6 +28,8 @@ describe('LiquidatorProxyV1', () => {
   let snapshotId: string;
 
   let core: CoreProtocolArbitrumOne;
+  let implementation: LiquidatorProxyV1;
+  let registryProxy: RegistryProxy;
   let liquidatorProxy: LiquidatorProxyV1;
 
   before(async () => {
@@ -42,11 +44,19 @@ describe('LiquidatorProxyV1', () => {
     await disableInterestAccrual(core, core.marketIds.usdc);
     await disableInterestAccrual(core, core.marketIds.arb);
 
-    liquidatorProxy = await createContractWithAbi<LiquidatorProxyV1>(
+    implementation = await createContractWithAbi<LiquidatorProxyV1>(
       LiquidatorProxyV1__factory.abi,
       LiquidatorProxyV1__factory.bytecode,
-      [core.config.network, core.liquidatorAssetRegistry.address, core.dolomiteRegistry.address, core.dolomiteMargin.address]
+      [
+        core.config.network,
+        core.liquidatorAssetRegistry.address,
+        core.dolomiteRegistry.address,
+        core.dolomiteMargin.address,
+      ],
     );
+    const initializationCalldata = await implementation.populateTransaction.initialize();
+    registryProxy = await createRegistryProxy(implementation.address, initializationCalldata.data!, core);
+    liquidatorProxy = LiquidatorProxyV1__factory.connect(registryProxy.address, core.hhUser1);
 
     await core.dolomiteRegistry.connect(core.governance).ownerSetFeeAgent(core.hhUser5.address);
     await core.dolomiteRegistry.connect(core.governance).ownerSetPartialLiquidationThreshold({ value: parseEther('.95')});
@@ -88,9 +98,17 @@ describe('LiquidatorProxyV1', () => {
 
   describe('#constructor', () => {
     it('should work normally', async () => {
+      expect(await registryProxy.implementation()).to.equal(implementation.address);
+      expect(await liquidatorProxy.CHAIN_ID()).to.equal(core.config.network);
       expect(await liquidatorProxy.DOLOMITE_MARGIN()).to.equal(core.dolomiteMargin.address);
       expect(await liquidatorProxy.DOLOMITE_REGISTRY()).to.equal(core.dolomiteRegistry.address);
       expect(await liquidatorProxy.LIQUIDATOR_ASSET_REGISTRY()).to.equal(core.liquidatorAssetRegistry.address);
+    });
+  });
+
+  describe('#initialize', () => {
+    it('should fail if already initialized', async () => {
+      await expectThrow(liquidatorProxy.initialize(), 'Initializable: contract is already initialized');
     });
   });
 
