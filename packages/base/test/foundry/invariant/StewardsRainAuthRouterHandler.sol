@@ -74,7 +74,8 @@ contract StewardsRainAuthRouterHandler is Test {
 
         uint256 outstanding;
         for (uint256 i; i < _swipes.length; ++i) {
-            outstanding += uint256(_swipes[i].getPrincipalOutstanding()) + _swipes[i].getFactorOutstanding();
+            uint256 packed = _swipes[i];
+            outstanding += uint256(packed.getPrincipalOutstanding()) * packed.getFactorRate() / ONE_FACTOR_BPS;
         }
 
         uint256 amount = bound(_amountSeed, ONE_CENT, outstanding);
@@ -114,13 +115,11 @@ contract StewardsRainAuthRouterHandler is Test {
     }
 
     function _appendSwipe(IStewardsRainAuthRouter.Merchant memory _merchant, uint48 _amount) internal {
-        uint256 factorAmount = uint256(_amount) * (_merchant.factorForNewSwipes - ONE_FACTOR_BPS) / ONE_FACTOR_BPS;
         uint256 swipePercentage = uint256(_amount) * _merchant.factorForNewSwipes / _merchant.verifiedWeeklyRevenue / 52;
         _swipes.push(PackedSwipes.packSwipe(
             _merchant.swipesCounter,
             _amount,
             _amount,
-            uint48(factorAmount),
             _merchant.factorForNewSwipes,
             uint32(swipePercentage)
         ));
@@ -142,7 +141,7 @@ contract StewardsRainAuthRouterHandler is Test {
         delete _swipes;
         for (uint256 i; i < updatedSwipes.length; ++i) {
             uint256 packed = updatedSwipes[i];
-            if (packed.getPrincipalOutstanding() != 0 || packed.getFactorOutstanding() != 0) {
+            if (packed.getPrincipalOutstanding() != 0) {
                 _swipes.push(packed);
             }
         }

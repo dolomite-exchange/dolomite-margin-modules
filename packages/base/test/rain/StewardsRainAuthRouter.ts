@@ -9,7 +9,6 @@ import { CoreProtocolArbitrumOne } from '../utils/core-protocols/core-protocol-a
 import { setupCoreProtocol, setupWETHBalance } from '../utils/setup';
 
 const merchantId = 0;
-const base = 10_000_000;
 const verifiedWeeklyRevenue = 500_000; // $5000 with 2 decimals
 const maxSpecifiedPercentage = 500_000; // 5% of BASE.
 const factorForNewSwipes = 14_000_000; // 1.4x BASE.
@@ -69,17 +68,15 @@ describe('StewardsRainAuthRouter', () => {
     swipeId: number,
     amount: BigNumberish,
     principalOutstanding: BigNumberish = amount,
-    factorOutstanding: BigNumberish = BigNumber.from(amount).mul(factorForNewSwipes - base).div(base),
     weeklyRevenue: BigNumberish = verifiedWeeklyRevenue,
   ): BigNumber {
     const swipePercentage = BigNumber.from(amount).mul(factorForNewSwipes).div(weeklyRevenue).div(52);
-    // Match PackedSwipes: uint24 swipeId, three uint48 amounts, uint32 factor rate, uint32 percentage.
+    // Match PackedSwipes: uint24 swipeId, two uint48 amounts, uint32 factor rate, uint32 percentage.
     return BigNumber.from(swipeId)
       .or(BigNumber.from(amount).shl(24))
       .or(BigNumber.from(principalOutstanding).shl(72))
-      .or(BigNumber.from(factorOutstanding).shl(120))
-      .or(BigNumber.from(factorForNewSwipes).shl(168))
-      .or(swipePercentage.shl(200));
+      .or(BigNumber.from(factorForNewSwipes).shl(120))
+      .or(swipePercentage.shl(152));
   }
 
   function hashSwipes(swipes: BigNumberish[]): string {

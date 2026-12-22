@@ -47,38 +47,6 @@ interface IStewardsRainAuthRouter is IRouterBase {
         VELOCITY_LIMIT_EXCEEDED
     }
 
-    struct Merchant {
-        uint256 verifiedWeeklyRevenue;
-        uint256 maxSpecifiedPercentage;
-        uint32 factorForNewSwipes;
-
-        uint48 outstandingPrincipal;
-        uint48 existingHolds;
-        uint32 currentTotalSwipePercentage;
-        uint24 swipesCounter;
-        bytes32 openSwipesHash;
-        
-        // mainly for revenue calculation
-        uint256 totalRepaidAmount;
-        uint256 totalPrincipalRepaid;
-
-        bool enabled;
-    }
-
-    struct Swipe {
-        uint24 swipeId;
-        uint48 amount;
-        uint48 principalOutstanding;
-        uint48 factorOutstanding;
-        uint32 factorRate;
-        uint32 swipePercentage;
-        bool discountApplied; // if true, the swipe must be closed out in same transaction
-    }
-    struct WriteOffInfo {
-        uint48 principalWriteoff;
-        uint48 factorWriteoff; 
-    }
-
     struct RepaymentAuthParams {
         address from;
         uint256 validAfter;
@@ -86,13 +54,6 @@ interface IStewardsRainAuthRouter is IRouterBase {
         uint8 v;
         bytes32 r;
         bytes32 s;
-    }
-
-    struct MerchantRepaymentInfo {
-        uint256 merchantId;
-        uint256[] swipes;
-        uint256 repayAmount;
-        bool isClosureWithWriteoff;
     }
 
     struct AuthRecord {
@@ -112,32 +73,6 @@ interface IStewardsRainAuthRouter is IRouterBase {
     event RelayerUpdated(address indexed relayer, bool isRelayer);
     event RainFloatUpdated(address oldFloat, address newFloat);
     event StewardsVaultUpdated(address vaultOwner, uint256 vaultAccountNumber);
-
-    event MCAOpened(
-        uint256 indexed merchantId,
-        uint24 swipeId,
-        uint48 amount,
-        uint32 factorRate,
-        uint32 swipePercentage
-    );
-
-    event MCAClosed(
-        uint256 indexed merchantId,
-        uint24 swipeId
-    );
-
-    event MCAWriteoff(
-        uint256 indexed merchantId,
-        uint48 principalWriteoff
-    );
-
-    event MerchantConfigured(
-        uint256 indexed merchantId,
-        uint256 verifiedWeeklyRevenue,
-        uint256 maxSpecifiedPercentage,
-        uint32 factorForNewSwipes,
-        bool enabled
-    );
 
     event AuthFunded(
         bytes32 indexed authId,
@@ -161,14 +96,6 @@ interface IStewardsRainAuthRouter is IRouterBase {
         DeclineReason reason,
         uint256 amount,
         bytes32 authHash
-    );
-
-    event MerchantRepaid(
-        uint256 indexed merchantId,
-        uint256 repaymentAmount,
-        uint256 principalPaid,
-        uint256 factorPaid,
-        uint256 remainingPrincipal
     );
 
     event BatchRepaid(

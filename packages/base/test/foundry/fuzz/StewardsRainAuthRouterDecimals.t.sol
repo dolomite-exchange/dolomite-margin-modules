@@ -67,7 +67,7 @@ contract StewardsRainAuthRouterDecimalsTest is StewardsRainAuthRouterSingleMerch
             isClosureWithWriteoff: false
         });
         uint256[] memory secondSwipes = new uint256[](1);
-        secondSwipes[0] = PackedSwipes.packSwipe(0, 1, 1, 0, router.ONE_FACTOR_BPS(), 0);
+        secondSwipes[0] = PackedSwipes.packSwipe(0, 1, 1, router.ONE_FACTOR_BPS(), 0);
         infos[1] = IStewardsRainAuthRouter.MerchantRepaymentInfo({
             merchantId: 1,
             swipes: secondSwipes,

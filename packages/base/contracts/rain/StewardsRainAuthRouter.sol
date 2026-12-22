@@ -53,7 +53,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
 
     bytes32 public constant SETTLEMENT_TYPE_IDENTIFIER = keccak256("Stewards.MerchantBatchRepayment.v1");
     uint256 public constant MAX_BATCH_SIZE = 128;
-    uint32 public constant ONE_FACTOR_BPS = 10_000_000;
     uint256 public constant CENTS_TO_USDC = 10_000;
 
     uint256 public immutable USDC_MARKET_ID;
@@ -68,7 +67,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
 
     mapping(address => bool) public isRelayer;
     mapping(uint256 => bool) public isBatchProcessed;
-    mapping(uint256 => Merchant) public merchants;
     mapping(bytes32 => AuthRecord) public authRecords;
 
     // ========================================================
@@ -153,11 +151,11 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
             return _declineAuth(_authId, _merchantId, _amount, _authHash, paramsHash, DeclineReason.ACCOUNT_DISABLED);
         }
 
-        if (merchant.outstandingPrincipal + merchant.existingHolds + _amount > calculateCreditLimit(_merchantId)) {
+        if (_amount > calculateAvailableSpend(_merchantId)) {
             return _declineAuth(_authId, _merchantId, _amount, _authHash, paramsHash, DeclineReason.INSUFFICIENT_BALANCE);
         }
 
-        merchant.existingHolds += _amount;
+        _placeHold(_merchantId, _amount);
         authRecords[_authId] = AuthRecord({
             status: AuthStatus.APPROVED,
             reason: DeclineReason.NONE,
@@ -198,6 +196,8 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
             revert("Auth is already settled");
         }
 
+        if (merchant.factorForNewSwipes < ONE_FACTOR_BPS) revert InvalidFactor();
+        _openMCA();
         uint32 swipePercentage = uint32(_calculateSwipePercentage(_settlementAmount, merchant.factorForNewSwipes, merchant.verifiedWeeklyRevenue));
         merchant.outstandingPrincipal += _settlementAmount;
         merchant.openSwipesHash = _hashSwipe(
@@ -206,7 +206,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
                 merchant.swipesCounter++,
                 uint48(_settlementAmount),
                 uint48(_settlementAmount),
-                uint48(_calculateFactorAmount(_settlementAmount, merchant.factorForNewSwipes)),
                 merchant.factorForNewSwipes,
                 swipePercentage
             )
@@ -331,21 +330,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     // ==================== Admin Functions ===================
     // ========================================================
 
-    function ownerSetRelayer(address _relayer, bool _allowed) external onlyDolomiteMarginOwner(msg.sender) {
-        _ownerSetRelayer(_relayer, _allowed);
-    }
-
-    function ownerSetRainFloat(address _rainFloat) external onlyDolomiteMarginOwner(msg.sender) {
-        _ownerSetRainFloat(_rainFloat);
-    }
-
-    function ownerSetStewardsVault(
-        address _stewardsVaultOwner,
-        uint256 _stewardsVaultAccountNumber
-    ) external onlyDolomiteMarginOwner(msg.sender) {
-        _ownerSetStewardsVault(_stewardsVaultOwner, _stewardsVaultAccountNumber);
-    }
-
     function ownerConfigureMerchant(
         uint256 _merchantId,
         uint256 _verifiedWeeklyRevenue,
@@ -362,153 +346,28 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         emit MerchantConfigured(_merchantId, _verifiedWeeklyRevenue, _maxSpecifiedPercentage, _factorForNewSwipes, _enabled);
     }
 
+    function ownerSetRelayer(address _relayer, bool _allowed) external onlyDolomiteMarginOwner(msg.sender) {
+        _ownerSetRelayer(_relayer, _allowed);
+    }
+
+    function ownerSetRainFloat(address _rainFloat) external onlyDolomiteMarginOwner(msg.sender) {
+        _ownerSetRainFloat(_rainFloat);
+    }
+
+    function ownerSetStewardsVault(
+        address _stewardsVaultOwner,
+        uint256 _stewardsVaultAccountNumber
+    ) external onlyDolomiteMarginOwner(msg.sender) {
+        _ownerSetStewardsVault(_stewardsVaultOwner, _stewardsVaultAccountNumber);
+    }
+
     // ========================================================
     // ================= Internal Functions ===================
     // ========================================================
 
-    function _calculateRepayment(
-        uint256 _packed,
-        uint256 _verifiedWeeklyRevenue,
-        uint256 _repayAmount
-    ) internal pure returns (uint256 principalRepaid, uint256 factorRepaid) {
-        uint256 principalOutstanding = _packed.getPrincipalOutstanding();
-        uint256 factorRate = _packed.getFactorRate();
-
-        uint256 expectedPaymentAmount = _verifiedWeeklyRevenue * _packed.getSwipePercentage() / ONE_FACTOR_BPS;
-        uint256 paymentAmount = _repayAmount < expectedPaymentAmount ? _repayAmount : expectedPaymentAmount;
-
-        principalRepaid = paymentAmount * ONE_FACTOR_BPS / factorRate;
-        if (principalRepaid > principalOutstanding) {
-            // @audit check rounding issues
-            principalRepaid = principalOutstanding;
-            paymentAmount = principalOutstanding * factorRate / ONE_FACTOR_BPS;
-        }
-
-        factorRepaid = paymentAmount - principalRepaid;
-
-        return (principalRepaid, factorRepaid);
-    }
-
-    function _calculateOverpayment(
-        uint256 _packed,
-        uint256 _repayAmount
-    ) internal pure returns (uint256 principalRepaid, uint256 factorRepaid) {
-        uint256 principalOutstanding = _packed.getPrincipalOutstanding();
-        uint256 factorOutstanding = _packed.getFactorOutstanding();
-
-        if (_packed.getDiscountApplied()) {
-            Require.that(
-                _repayAmount >= principalOutstanding + factorOutstanding,
-                _FILE,
-                "Must fully repay after discount"
-            );
-
-            return (principalOutstanding, factorOutstanding);
-        } else if (principalOutstanding != 0) {
-            uint256 factorRate = _packed.getFactorRate();
-            uint256 paymentToClose = principalOutstanding * factorRate / ONE_FACTOR_BPS;
-
-            uint256 paymentAmount;
-            if (_repayAmount >= paymentToClose) {
-                paymentAmount = paymentToClose;
-                principalRepaid = principalOutstanding;
-            } else {
-                paymentAmount = _repayAmount;
-                principalRepaid = paymentAmount * ONE_FACTOR_BPS / factorRate;
-            }
-
-            factorRepaid = paymentAmount - principalRepaid;
-
-            return (principalRepaid, factorRepaid);
-        } else {
-            return (0, 0);
-        }
-    }
-
-    function _executeMerchantRepayment(
-        MerchantRepaymentInfo memory _info
-    ) internal returns (uint256[] memory) {
-        Merchant storage merchant = merchants[_info.merchantId];
-        uint256 verifiedWeeklyRevenue = merchant.verifiedWeeklyRevenue;
-
-        uint256 totalPrincipalRepaid;
-        uint256 totalFactorRepaid;
-        bytes32 calculatedHash;
-
-        // do standard repayments
-        for (uint256 i; i < _info.swipes.length; ++i) {
-            uint256 packed = _info.swipes[i];
-            calculatedHash = _hashSwipe(calculatedHash, packed);
-
-            if (_info.repayAmount != 0) {
-                (uint256 principalPaid, uint256 factorPaid) = _calculateRepayment(packed, verifiedWeeklyRevenue, _info.repayAmount);
-
-                _info.swipes[i] = packed.decreasePrincipalOutstanding(principalPaid).decreaseFactorOutstanding(factorPaid);
-
-                totalPrincipalRepaid += principalPaid;
-                totalFactorRepaid += factorPaid;
-                _info.repayAmount -= (principalPaid + factorPaid);
-            }
-        }
-
-        Require.that(
-            merchant.openSwipesHash == calculatedHash,
-            _FILE,
-            "Invalid open swipes"
-        );
-
-        // do overpayments
-        for (uint256 i; i < _info.swipes.length && _info.repayAmount != 0; ++i) {
-            uint256 packed = _info.swipes[i];
-            (uint256 principalPaid, uint256 factorPaid) = _calculateOverpayment(packed, _info.repayAmount);
-
-            _info.swipes[i] = packed.decreasePrincipalOutstanding(principalPaid).decreaseFactorOutstanding(factorPaid);
-
-            totalPrincipalRepaid += principalPaid;
-            totalFactorRepaid += factorPaid;
-            _info.repayAmount -= (principalPaid + factorPaid);
-        }
-
-        // update merchant
-        merchant.outstandingPrincipal -= uint48(totalPrincipalRepaid);
-
-        if (_info.isClosureWithWriteoff) {
-            _finalizeSwipes(_info.merchantId, _info.swipes, merchant.currentTotalSwipePercentage);
-
-            emit MCAWriteoff(_info.merchantId, merchant.outstandingPrincipal);
-            merchant.openSwipesHash = bytes32(0);
-            merchant.currentTotalSwipePercentage = 0;
-            merchant.outstandingPrincipal = 0;
-
-        } else {
-            (merchant.openSwipesHash, merchant.currentTotalSwipePercentage) = _finalizeSwipes(_info.merchantId, _info.swipes, merchant.currentTotalSwipePercentage);
-        }
-
-
-        // @follow-up Emit this event even if it was a writeoff with a 0 repay amount
-        emit MerchantRepaid(_info.merchantId, _info.repayAmount, totalPrincipalRepaid, totalFactorRepaid, merchant.outstandingPrincipal);
-
-        // @follow-up Do we want to return the new swipe arrays? Probably makes offchain easier but does add a good bit of gas.
-        return _info.swipes;
-    }
-
     // ========================================================
     // ==================== View Functions ====================
     // ========================================================
-
-    function getMerchant(uint256 _merchantId) external view returns (Merchant memory) {
-        return merchants[_merchantId];
-    }
-
-    /// @notice Returns the expected weekly repayment in cents, capped by the merchant's maximum specified percentage.
-    function getExpectedRepaymentAmount(uint256 _merchantId) external view returns (uint256) {
-        Merchant storage merchant = merchants[_merchantId];
-        uint256 percentage = merchant.currentTotalSwipePercentage < merchant.maxSpecifiedPercentage
-            ? merchant.currentTotalSwipePercentage
-            : merchant.maxSpecifiedPercentage;
-
-        return merchant.verifiedWeeklyRevenue * percentage / ONE_FACTOR_BPS;
-    }
 
     function calculateBatchDigest(
         uint256 _batchId,
@@ -523,14 +382,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
                 _infos
             )
         );
-    }
-
-    function calculateCreditLimit(
-        uint256 _merchantId
-    ) public view returns (uint256) {
-        Merchant storage merchant = merchants[_merchantId];
-
-        return merchant.verifiedWeeklyRevenue * merchant.maxSpecifiedPercentage * 52 / merchant.factorForNewSwipes;
     }
 
     // ========================================================
@@ -596,56 +447,5 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         emit AuthDeclined(_authId, _merchantId, _amount, _authHash, _reason);
 
         return (AuthStatus.DECLINED, _reason);
-    }
-
-    function _hashSwipe(bytes32 _previousHash, uint256 _packedSwipe) internal pure returns (bytes32 result) {
-        // Both words fit in the 64-byte scratch space, so no new memory is allocated.
-        assembly {
-            mstore(0x00, _previousHash)
-            mstore(0x20, _packedSwipe)
-            result := keccak256(0x00, 0x40)
-        }
-    }
-
-    function _finalizeSwipes(
-        uint256 _merchantId,
-        uint256[] memory _swipes,
-        uint32 _currentSwipeTotal
-    ) internal returns (bytes32 newHash, uint32 newTotalSwipePercentage) {
-        for (uint256 i; i < _swipes.length; ++i) {
-            uint256 packed = _swipes[i];
-
-            if (packed.getPrincipalOutstanding() == 0 && packed.getFactorOutstanding() == 0) {
-                emit MCAClosed(_merchantId, packed.getSwipeId());
-                _currentSwipeTotal -= packed.getSwipePercentage();
-                continue;
-            }
-
-            Require.that(
-                !packed.getDiscountApplied(),
-                _FILE,
-                "Swipe not closed after discount",
-                packed.getSwipeId()
-            );
-
-            newHash = _hashSwipe(newHash, packed);
-        }
-
-        return (newHash, _currentSwipeTotal);
-    }
-
-    function _calculateSwipePercentage(
-        uint256 _amount,
-        uint256 _factorRate,
-        uint256 _verifiedWeeklyRevenue
-    ) internal pure returns (uint256) {
-        return _amount * _factorRate / _verifiedWeeklyRevenue / 52;
-    }
-
-    function _calculateFactorAmount(
-        uint256 _amount,
-        uint256 _factorRate
-    ) internal pure returns (uint256) {
-        return _amount * (_factorRate - ONE_FACTOR_BPS) / ONE_FACTOR_BPS;
     }
 }
