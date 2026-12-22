@@ -54,6 +54,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     bytes32 public constant SETTLEMENT_TYPE_IDENTIFIER = keccak256("Stewards.MerchantBatchRepayment.v1");
     uint256 public constant MAX_BATCH_SIZE = 128;
     uint32 public constant ONE_FACTOR_BPS = 10_000_000;
+    uint256 public constant CENTS_TO_USDC = 10_000;
 
     uint256 public immutable USDC_MARKET_ID;
 
@@ -115,12 +116,12 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     /// @notice Authorizes and funds an Rain card transaction by borrowing USDC from Dolomite Margin.
     /// @param _authId Unique Rain/card auth id.
     /// @param _merchantId Merchant identifier.
-    /// @param _amount Auth amount in USDC units.
+    /// @param _amount Auth amount in cents.
     /// @param _authHash Hash of the Rain auth payload / payment context.
     function fundAuth(
         bytes32 _authId,
         uint256 _merchantId,
-        uint256 _amount,
+        uint48 _amount,
         bytes32 _authHash
     ) external nonReentrant onlyRelayer(msg.sender) returns (AuthStatus status, DeclineReason reason) {
         bytes32 paramsHash = keccak256(abi.encode(_merchantId, _amount, _authHash));
@@ -173,7 +174,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     /// @notice Authorizes and funds an Rain card transaction by borrowing USDC from Dolomite Margin.
     /// @param _authId Unique Rain/card auth id.
     /// @param _merchantId Merchant identifier.
-    /// @param _settlementAmount Final amount of the transaction
+    /// @param _settlementAmount Final amount of the transaction in cents.
     /// @param _authHash Hash of the Rain auth payload / payment context.
     function settleTransaction(
         bytes32 _authId,
@@ -219,7 +220,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
             sign: false,
             denomination: IDolomiteStructs.AssetDenomination.Wei,
             ref: IDolomiteStructs.AssetReference.Delta,
-            value: _settlementAmount
+            value: uint256(_settlementAmount) * CENTS_TO_USDC
         });
         AccountActionLib.withdraw(
             DOLOMITE_MARGIN(),
@@ -239,9 +240,10 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     ) external returns (uint256[] memory) {
         // @todo add msg.sender validation
         address usdcToken = DOLOMITE_MARGIN().getMarketTokenAddress(USDC_MARKET_ID);
+        uint256 repayAmountWei = _info.repayAmount * CENTS_TO_USDC;
 
-        IERC20(usdcToken).safeTransferFrom(_authParams.from, address(this), _info.repayAmount);
-        IERC20(usdcToken).safeApprove(address(DOLOMITE_MARGIN()), _info.repayAmount);
+        IERC20(usdcToken).safeTransferFrom(_authParams.from, address(this), repayAmountWei);
+        IERC20(usdcToken).safeApprove(address(DOLOMITE_MARGIN()), repayAmountWei);
         AccountActionLib.deposit(
             DOLOMITE_MARGIN(),
             stewardsVaultOwner,
@@ -252,7 +254,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
                 sign: true,
                 denomination: IDolomiteStructs.AssetDenomination.Wei,
                 ref: IDolomiteStructs.AssetReference.Delta,
-                value: _info.repayAmount
+                value: repayAmountWei
             })
         );
 
@@ -297,7 +299,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         IERC20WithAuthorization(usdcToken).receiveWithAuthorization(
             _authParams.from,
             address(this),
-            totalAmount,
+            totalAmount * CENTS_TO_USDC,
             _authParams.validAfter,
             _authParams.validBefore,
             batchDigest,
@@ -306,7 +308,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
             _authParams.s
         );
 
-        IERC20(usdcToken).safeApprove(address(DOLOMITE_MARGIN()), totalAmount);
+        IERC20(usdcToken).safeApprove(address(DOLOMITE_MARGIN()), totalAmount * CENTS_TO_USDC);
         AccountActionLib.deposit(
             DOLOMITE_MARGIN(),
             stewardsVaultOwner,
@@ -317,7 +319,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
                 sign: true,
                 denomination: IDolomiteStructs.AssetDenomination.Wei,
                 ref: IDolomiteStructs.AssetReference.Delta,
-                value: totalAmount
+                value: totalAmount * CENTS_TO_USDC
             })
         );
 
@@ -429,7 +431,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         Merchant storage merchant = merchants[_info.merchantId];
         uint256 verifiedWeeklyRevenue = merchant.verifiedWeeklyRevenue;
 
-        uint256 totalPrincipalWriteoffs;
         uint256 totalPrincipalRepaid;
         uint256 totalFactorRepaid;
         bytes32 calculatedHash;
@@ -456,25 +457,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
             "Invalid open swipes"
         );
 
-        // apply writeoffs
-        for (uint256 i; i < _info.writeoffs.length; ++i) {
-            WriteOffInfo memory writeoff = _info.writeoffs[i];
-            uint256 packed = _info.swipes[writeoff.swipeIndex];
-
-            // @follow-up Do we want more sanity checks here?
-            Require.that(
-                packed.getSwipeId() == writeoff.swipeId,
-                _FILE,
-                "Invalid swipe index"
-            );
-
-            _info.swipes[writeoff.swipeIndex] = packed
-                .decreasePrincipalOutstanding(writeoff.principalWriteoff)
-                .decreaseFactorOutstanding(writeoff.factorWriteoff)
-                .setDiscountApplied(true);
-            totalPrincipalWriteoffs += writeoff.principalWriteoff;
-        }
-
         // do overpayments
         for (uint256 i; i < _info.swipes.length && _info.repayAmount != 0; ++i) {
             uint256 packed = _info.swipes[i];
@@ -488,21 +470,45 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         }
 
         // update merchant
-        (
-            merchant.openSwipesHash,
-            merchant.currentTotalSwipePercentage
-        ) = _finalizeSwipes(_info.merchantId, _info.swipes, merchant.currentTotalSwipePercentage);
-        merchant.outstandingPrincipal -= (totalPrincipalWriteoffs + totalPrincipalRepaid);
+        merchant.outstandingPrincipal -= uint48(totalPrincipalRepaid);
 
+        if (_info.isClosureWithWriteoff) {
+            _finalizeSwipes(_info.merchantId, _info.swipes, merchant.currentTotalSwipePercentage);
+
+            emit MCAWriteoff(_info.merchantId, merchant.outstandingPrincipal);
+            merchant.openSwipesHash = bytes32(0);
+            merchant.currentTotalSwipePercentage = 0;
+            merchant.outstandingPrincipal = 0;
+
+        } else {
+            (merchant.openSwipesHash, merchant.currentTotalSwipePercentage) = _finalizeSwipes(_info.merchantId, _info.swipes, merchant.currentTotalSwipePercentage);
+        }
+
+
+        // @follow-up Emit this event even if it was a writeoff with a 0 repay amount
         emit MerchantRepaid(_info.merchantId, _info.repayAmount, totalPrincipalRepaid, totalFactorRepaid, merchant.outstandingPrincipal);
 
-        // @follow-up Do we want to return this? Adds a good bit of gas but probably makes offchain easier
+        // @follow-up Do we want to return the new swipe arrays? Probably makes offchain easier but does add a good bit of gas.
         return _info.swipes;
     }
 
     // ========================================================
     // ==================== View Functions ====================
     // ========================================================
+
+    function getMerchant(uint256 _merchantId) external view returns (Merchant memory) {
+        return merchants[_merchantId];
+    }
+
+    /// @notice Returns the expected weekly repayment in cents, capped by the merchant's maximum specified percentage.
+    function getExpectedRepaymentAmount(uint256 _merchantId) external view returns (uint256) {
+        Merchant storage merchant = merchants[_merchantId];
+        uint256 percentage = merchant.currentTotalSwipePercentage < merchant.maxSpecifiedPercentage
+            ? merchant.currentTotalSwipePercentage
+            : merchant.maxSpecifiedPercentage;
+
+        return merchant.verifiedWeeklyRevenue * percentage / ONE_FACTOR_BPS;
+    }
 
     function calculateBatchDigest(
         uint256 _batchId,
@@ -582,7 +588,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
             status: AuthStatus.DECLINED,
             reason: _reason,
             merchantId: _merchantId,
-            amount: _amount,
+            amount: uint48(_amount),
             authHash: _authHash,
             paramsHash: _paramsHash
         });

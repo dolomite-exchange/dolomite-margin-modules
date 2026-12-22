@@ -52,8 +52,8 @@ interface IStewardsRainAuthRouter is IRouterBase {
         uint256 maxSpecifiedPercentage;
         uint32 factorForNewSwipes;
 
-        uint256 outstandingPrincipal;
-        uint256 existingHolds;
+        uint48 outstandingPrincipal;
+        uint48 existingHolds;
         uint32 currentTotalSwipePercentage;
         uint24 swipesCounter;
         bytes32 openSwipesHash;
@@ -75,8 +75,6 @@ interface IStewardsRainAuthRouter is IRouterBase {
         bool discountApplied; // if true, the swipe must be closed out in same transaction
     }
     struct WriteOffInfo {
-        uint24 swipeIndex;
-        uint24 swipeId;
         uint48 principalWriteoff;
         uint48 factorWriteoff; 
     }
@@ -94,14 +92,14 @@ interface IStewardsRainAuthRouter is IRouterBase {
         uint256 merchantId;
         uint256[] swipes;
         uint256 repayAmount;
-        WriteOffInfo[] writeoffs;
+        bool isClosureWithWriteoff;
     }
 
     struct AuthRecord {
         AuthStatus status;
         DeclineReason reason;
         uint256 merchantId;
-        uint256 amount;
+        uint48 amount;
         bytes32 authHash;
         bytes32 paramsHash;
     }
@@ -129,9 +127,8 @@ interface IStewardsRainAuthRouter is IRouterBase {
     );
 
     event MCAWriteoff(
-        uint24 indexed swipeId,
-        uint48 principalWriteoff,
-        uint48 factorWriteoff
+        uint256 indexed merchantId,
+        uint48 principalWriteoff
     );
 
     event MerchantConfigured(
