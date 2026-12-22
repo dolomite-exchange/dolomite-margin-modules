@@ -25,12 +25,12 @@ import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.s
 
 import { Require } from "../protocol/lib/Require.sol";
 import { RouterBase } from "../routers/RouterBase.sol";
-import { IStewardsRainAuthRouter } from "./IStewardsRainAuthRouter.sol";
+import { IStewardsRainAuthRouter } from "./interfaces/IStewardsRainAuthRouter.sol";
 import { IERC20WithAuthorization } from "../interfaces/IERC20WithAuthorization.sol";
 import { AccountActionLib } from "../lib/AccountActionLib.sol";
 import { AccountBalanceLib } from "../lib/AccountBalanceLib.sol";
 import { IDolomiteStructs } from "../protocol/interfaces/IDolomiteStructs.sol";
-import { PackedSwipes } from "./PackedSwipes.sol";
+import { StewardsLedger } from "./StewardsLedger.sol";
 
 
 /**
@@ -41,9 +41,8 @@ import { PackedSwipes } from "./PackedSwipes.sol";
  *          from a shared Stewards collateral vault on Dolomite Margin, with support for batched
  *          merchant repayments authorized via EIP-3009.
  */
-contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
+contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuthRouter {
     using SafeERC20 for IERC20;
-    using PackedSwipes for uint256;
 
     // ========================================================
     // ====================== Constants =======================
@@ -111,7 +110,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     // ================== External Functions ==================
     // ========================================================
 
-    /// @notice Authorizes and funds an Rain card transaction by borrowing USDC from Dolomite Margin.
+    /// @notice Reserves merchant credit for a Rain card authorization.
     /// @param _authId Unique Rain/card auth id.
     /// @param _merchantId Merchant identifier.
     /// @param _amount Auth amount in cents.
@@ -124,7 +123,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     ) external nonReentrant onlyRelayer(msg.sender) returns (AuthStatus status, DeclineReason reason) {
         bytes32 paramsHash = keccak256(abi.encode(_merchantId, _amount, _authHash));
         AuthRecord storage auth = authRecords[_authId];
-        Merchant storage merchant = merchants[_merchantId];
 
         if (auth.status != AuthStatus.NONE) {
             Require.that(
@@ -147,7 +145,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
             return (auth.status, auth.reason);
         }
 
-        if (!merchant.enabled) {
+        if (!isMerchantEnabled(_merchantId)) {
             return _declineAuth(_authId, _merchantId, _amount, _authHash, paramsHash, DeclineReason.ACCOUNT_DISABLED);
         }
 
@@ -169,7 +167,7 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         return (AuthStatus.APPROVED, DeclineReason.NONE);
     }
 
-    /// @notice Authorizes and funds an Rain card transaction by borrowing USDC from Dolomite Margin.
+    /// @notice Settles an approved or forced Rain transaction and funds the Rain float.
     /// @param _authId Unique Rain/card auth id.
     /// @param _merchantId Merchant identifier.
     /// @param _settlementAmount Final amount of the transaction in cents.
@@ -180,54 +178,46 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         uint48 _settlementAmount,
         bytes32 _authHash
     ) external nonReentrant onlyRelayer(msg.sender) {
+        // @follow-up Get requirements for this function
         AuthRecord storage auth = authRecords[_authId];
-        Merchant storage merchant = merchants[_merchantId];
-        
-        bytes32 paramsHash = keccak256(abi.encode(_merchantId, _settlementAmount, _authHash));
 
-        // @todo maybe check authId here to see if it is forced settlement
         if (auth.status == AuthStatus.NONE) {
             // if auth is NONE, it is a forced swipe that didn't have an auth
+            authRecords[_authId] = AuthRecord({
+                status: AuthStatus.SETTLED,
+                reason: DeclineReason.NONE,
+                merchantId: _merchantId,
+                amount: _settlementAmount,
+                authHash: _authHash,
+                paramsHash: keccak256(abi.encode(_merchantId, _settlementAmount, _authHash))
+            });
         } else if (auth.status == AuthStatus.APPROVED) {
-            merchant.existingHolds -= auth.amount;
+            Require.that(
+                auth.merchantId == _merchantId && auth.authHash == _authHash,
+                _FILE,
+                "Invalid auth information"
+            );
+
+            _releaseHold(_merchantId, auth.amount);
             auth.status = AuthStatus.SETTLED;
         } else {
-            assert(auth.status == AuthStatus.SETTLED);
             revert("Auth is already settled");
         }
 
-        if (merchant.factorForNewSwipes < ONE_FACTOR_BPS) revert InvalidFactor();
-        _openMCA();
-        uint32 swipePercentage = uint32(_calculateSwipePercentage(_settlementAmount, merchant.factorForNewSwipes, merchant.verifiedWeeklyRevenue));
-        merchant.outstandingPrincipal += _settlementAmount;
-        merchant.openSwipesHash = _hashSwipe(
-            merchant.openSwipesHash,
-            PackedSwipes.packSwipe(
-                merchant.swipesCounter++,
-                uint48(_settlementAmount),
-                uint48(_settlementAmount),
-                merchant.factorForNewSwipes,
-                swipePercentage
-            )
-        );
-        merchant.currentTotalSwipePercentage += swipePercentage;
+        _openMCA(_merchantId, _settlementAmount);
 
-        emit MCAOpened(_merchantId, merchant.swipesCounter, _settlementAmount, merchant.factorForNewSwipes, swipePercentage);
-
-        // @todo check where we will send the funds
-        IDolomiteStructs.AssetAmount memory assetAmount = IDolomiteStructs.AssetAmount({
-            sign: false,
-            denomination: IDolomiteStructs.AssetDenomination.Wei,
-            ref: IDolomiteStructs.AssetReference.Delta,
-            value: uint256(_settlementAmount) * CENTS_TO_USDC
-        });
         AccountActionLib.withdraw(
             DOLOMITE_MARGIN(),
             stewardsVaultOwner,
             stewardsVaultAccountNumber,
             rainFloat,
             USDC_MARKET_ID,
-            assetAmount,
+            IDolomiteStructs.AssetAmount({
+                sign: false,
+                denomination: IDolomiteStructs.AssetDenomination.Wei,
+                ref: IDolomiteStructs.AssetReference.Delta,
+                value: uint256(_settlementAmount) * CENTS_TO_USDC
+            }),
             AccountBalanceLib.BalanceCheckFlag.None
         );
     }
@@ -336,14 +326,9 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
         uint256 _maxSpecifiedPercentage,
         uint32 _factorForNewSwipes,
         bool _enabled
-    ) external {
-        Merchant storage merchant = merchants[_merchantId];
-
-        merchant.verifiedWeeklyRevenue = _verifiedWeeklyRevenue;
-        merchant.maxSpecifiedPercentage = _maxSpecifiedPercentage;
-        merchant.factorForNewSwipes = _factorForNewSwipes;
-        merchant.enabled = _enabled;
-        emit MerchantConfigured(_merchantId, _verifiedWeeklyRevenue, _maxSpecifiedPercentage, _factorForNewSwipes, _enabled);
+    ) external onlyDolomiteMarginOwner(msg.sender) {
+        // @follow-up Should this be a stewards address instead of dolomite margin owner?
+        _configureMerchant(_merchantId, _verifiedWeeklyRevenue, _maxSpecifiedPercentage, _factorForNewSwipes, _enabled);
     }
 
     function ownerSetRelayer(address _relayer, bool _allowed) external onlyDolomiteMarginOwner(msg.sender) {
@@ -360,10 +345,6 @@ contract StewardsRainAuthRouter is RouterBase, IStewardsRainAuthRouter {
     ) external onlyDolomiteMarginOwner(msg.sender) {
         _ownerSetStewardsVault(_stewardsVaultOwner, _stewardsVaultAccountNumber);
     }
-
-    // ========================================================
-    // ================= Internal Functions ===================
-    // ========================================================
 
     // ========================================================
     // ==================== View Functions ====================

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /*
 
-    Copyright 2024 Dolomite
+    Copyright 2026 Dolomite
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -20,105 +20,96 @@
 
 pragma solidity ^0.8.9;
 
-import { IRouterBase } from "../routers/interfaces/IRouterBase.sol";
-
-
 /**
- * @title   IStewardsRainAuthRouter
+ * @title   IStewardsLedger
  * @author  Dolomite
  *
- * @notice  Interface for the Stewards Rain Auth Router handling card transaction authorizations
- *          funded via Dolomite Margin borrows and batched merchant repayments.
+ * @notice  Interface for the StewardsLedger abstract contract
  */
-interface IStewardsRainAuthRouter is IRouterBase {
+interface IStewardsLedger {
 
-    enum AuthStatus {
-        NONE,
-        DECLINED,
-        APPROVED,
-        SETTLED
+    struct Merchant {
+        uint256 verifiedWeeklyRevenue;
+        uint256 maxSpecifiedPercentage;
+        uint32 factorForNewSwipes;
+
+        uint48 outstandingPrincipal;
+        uint48 existingHolds;
+        uint32 currentTotalSwipePercentage;
+        uint24 swipesCounter;
+        bytes32 openSwipesHash;
+        
+        // mainly for revenue calculation
+        uint256 totalRepaidAmount;
+        uint256 totalPrincipalRepaid;
+
+        bool enabled;
     }
 
-    enum DeclineReason {
-        NONE,
-        INSUFFICIENT_BALANCE,
-        INSUFFICIENT_COLLATERAL,
-        ACCOUNT_DISABLED,
-        VELOCITY_LIMIT_EXCEEDED
-    }
-
-    struct RepaymentAuthParams {
-        address from;
-        uint256 validAfter;
-        uint256 validBefore;
-        uint8 v;
-        bytes32 r;
-        bytes32 s;
-    }
-
-    struct AuthRecord {
-        AuthStatus status;
-        DeclineReason reason;
-        uint256 merchantId;
+    struct Swipe {
+        uint24 swipeId;
         uint48 amount;
-        bytes32 authHash;
-        bytes32 paramsHash;
+        uint48 principalOutstanding;
+        uint32 factorRate;
+        uint32 swipePercentage;
+        bool discountApplied; // if true, the swipe must be closed out in same transaction
+    }
+
+    struct WriteOffInfo {
+        uint48 principalWriteoff;
+        uint48 factorWriteoff; 
+    }
+
+    struct MerchantRepaymentInfo {
+        uint256 merchantId;
+        uint256[] swipes;
+        uint256 repayAmount;
+        bool isClosureWithWriteoff;
     }
 
     // ========================================================
     // ======================== Events ========================
     // ========================================================
 
-    event OwnerUpdated(address indexed oldOwner, address indexed newOwner);
-    event RelayerUpdated(address indexed relayer, bool isRelayer);
-    event RainFloatUpdated(address oldFloat, address newFloat);
-    event StewardsVaultUpdated(address vaultOwner, uint256 vaultAccountNumber);
-
-    event AuthFunded(
-        bytes32 indexed authId,
+    event MCAOpened(
         uint256 indexed merchantId,
-        uint256 amount,
-        bytes32 authHash
+        uint24 swipeId,
+        uint48 amount,
+        uint32 factorRate,
+        uint32 swipePercentage
     );
 
-    event AuthDeclined(
-        bytes32 indexed authId,
+    event MCAClosed(
         uint256 indexed merchantId,
-        uint256 amount,
-        bytes32 authHash,
-        DeclineReason reason
+        uint24 swipeId
     );
 
-    event AuthAlreadyResolved(
-        bytes32 indexed authId,
+    event MCAWriteoff(
         uint256 indexed merchantId,
-        AuthStatus status,
-        DeclineReason reason,
-        uint256 amount,
-        bytes32 authHash
+        uint48 principalWriteoff
     );
 
-    event BatchRepaid(
-        uint256 indexed batchId,
-        bytes32 indexed batchDigest,
-        uint256 totalAmount,
-        uint256 merchantCount
+    event MerchantConfigured(
+        uint256 indexed merchantId,
+        uint256 verifiedWeeklyRevenue,
+        uint256 maxSpecifiedPercentage,
+        uint32 factorForNewSwipes,
+        bool enabled
+    );
+
+    event MerchantRepaid(
+        uint256 indexed merchantId,
+        uint256 repaymentAmount,
+        uint256 principalPaid,
+        uint256 factorPaid,
+        uint256 remainingPrincipal
     );
 
     // ========================================================
     // ======================== Errors ========================
     // ========================================================
 
-    error NotOwner();
-    error NotRelayer();
-    error ZeroAddress();
-    error InvalidBatchSize();
-    error InvalidBatchOrder();
-    error BatchAlreadyProcessed(uint256 batchId);
-    error InvalidRepaymentAmount();
-    error AuthReplayConflict(bytes32 authId);
     error InvalidFactor();
-    error ArrayLengthMismatch();
 
     // ========================================================
     // ==================== Admin Functions ===================

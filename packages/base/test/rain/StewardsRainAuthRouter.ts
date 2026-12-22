@@ -39,7 +39,7 @@ describe('StewardsRainAuthRouter', () => {
       core.hhUser1.address, // stewardsVaultOwner
       0,
     );
-    await authRouter.ownerConfigureMerchant(
+    await authRouter.connect(core.governance).ownerConfigureMerchant(
       merchantId,
       verifiedWeeklyRevenue,
       maxSpecifiedPercentage,
@@ -123,7 +123,7 @@ describe('StewardsRainAuthRouter', () => {
         utils.defaultAbiCoder.encode(['uint256', 'uint256', 'bytes32'], [merchantId, hundred_dollar_swipe, authHash]),
       ));
 
-      const merchant = await authRouter.merchants(merchantId);
+      const merchant = await authRouter.getMerchant(merchantId);
       expect(merchant.existingHolds).to.eq(hundred_dollar_swipe);
       expect(merchant.outstandingPrincipal).to.eq(0);
       expect(merchant.currentTotalSwipePercentage).to.eq(0);

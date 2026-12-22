@@ -3,7 +3,8 @@ pragma solidity ^0.8.13;
 
 import { StewardsRainAuthRouterSingleMerchantInvariants } from "../invariant/StewardsRainAuthRouterSingleMerchantInvariants.t.sol";
 import { IERC20WithAuthorization } from "../../../contracts/interfaces/IERC20WithAuthorization.sol";
-import { IStewardsRainAuthRouter } from "../../../contracts/rain/IStewardsRainAuthRouter.sol";
+import { IStewardsLedger } from "../../../contracts/rain/interfaces/IStewardsLedger.sol";
+import { IStewardsRainAuthRouter } from "../../../contracts/rain/interfaces/IStewardsRainAuthRouter.sol";
 import { PackedSwipes } from "../../../contracts/rain/PackedSwipes.sol";
 
 
@@ -58,9 +59,9 @@ contract StewardsRainAuthRouterDecimalsTest is StewardsRainAuthRouterSingleMerch
         router.settleTransaction(authId, 1, 1, bytes32(0));
         vm.stopPrank();
 
-        IStewardsRainAuthRouter.MerchantRepaymentInfo[] memory infos =
-            new IStewardsRainAuthRouter.MerchantRepaymentInfo[](2);
-        infos[0] = IStewardsRainAuthRouter.MerchantRepaymentInfo({
+        IStewardsLedger.MerchantRepaymentInfo[] memory infos =
+            new IStewardsLedger.MerchantRepaymentInfo[](2);
+        infos[0] = IStewardsLedger.MerchantRepaymentInfo({
             merchantId: MERCHANT_ID,
             swipes: handler.getSwipes(),
             repayAmount: 10_000,
@@ -68,7 +69,7 @@ contract StewardsRainAuthRouterDecimalsTest is StewardsRainAuthRouterSingleMerch
         });
         uint256[] memory secondSwipes = new uint256[](1);
         secondSwipes[0] = PackedSwipes.packSwipe(0, 1, 1, router.ONE_FACTOR_BPS(), 0);
-        infos[1] = IStewardsRainAuthRouter.MerchantRepaymentInfo({
+        infos[1] = IStewardsLedger.MerchantRepaymentInfo({
             merchantId: 1,
             swipes: secondSwipes,
             repayAmount: 1,

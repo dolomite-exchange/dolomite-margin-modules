@@ -20,10 +20,12 @@
 
 pragma solidity ^0.8.9;
 
+import { SafeCast } from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+
 import { PackedSwipes } from "./PackedSwipes.sol";
 import { Require } from "../protocol/lib/Require.sol";
 
-import { IStewardsLedger } from "./IStewardsLedger.sol";
+import { IStewardsLedger } from "./interfaces/IStewardsLedger.sol";
 
 
 /**
@@ -52,16 +54,59 @@ abstract contract StewardsLedger is IStewardsLedger {
     // ================= Internal Functions ===================
     // ========================================================
 
-    function _placeHold(uint256 _merchantId, uint256 _holdAmount) internal {
+    function _configureMerchant(
+        uint256 _merchantId,
+        uint256 _verifiedWeeklyRevenue,
+        uint256 _maxSpecifiedPercentage,
+        uint32 _factorForNewSwipes,
+        bool _enabled
+    ) internal {
+        Merchant storage merchant = merchants[_merchantId];
 
+        merchant.verifiedWeeklyRevenue = _verifiedWeeklyRevenue;
+        merchant.maxSpecifiedPercentage = _maxSpecifiedPercentage;
+        merchant.factorForNewSwipes = _factorForNewSwipes;
+        merchant.enabled = _enabled;
+
+        emit MerchantConfigured(_merchantId, _verifiedWeeklyRevenue, _maxSpecifiedPercentage, _factorForNewSwipes, _enabled);
     }
 
-    function _releaseHold() internal {
-
+    function _placeHold(uint256 _merchantId, uint48 _holdAmount) internal {
+        merchants[_merchantId].existingHolds += _holdAmount;
     }
 
-    function _openMCA() internal {
+    function _releaseHold(uint256 _merchantId, uint48 _holdAmount) internal {
+        merchants[_merchantId].existingHolds -= _holdAmount;
+    }
 
+    function _openMCA(uint256 _merchantId, uint48 _amount) internal {
+        Merchant storage merchant = merchants[_merchantId];
+
+        uint32 factorRate = merchant.factorForNewSwipes;
+        Require.that(
+            factorRate >= ONE_FACTOR_BPS,
+            _FILE,
+            "Invalid factor rate"
+        );
+        Require.that(
+            _amount != 0,
+            _FILE,
+            "Invalid MCA amount"
+        );
+
+        uint24 swipeId = merchant.swipesCounter++;
+        uint32 swipePercentage = SafeCast.toUint32(
+            _calculateSwipePercentage(_amount, factorRate, merchant.verifiedWeeklyRevenue)
+        );
+
+        merchant.outstandingPrincipal += _amount;
+        merchant.currentTotalSwipePercentage += swipePercentage;
+        merchant.openSwipesHash = _hashSwipe(
+            merchant.openSwipesHash,
+            PackedSwipes.packSwipe(swipeId, _amount, _amount, factorRate, swipePercentage)
+        );
+
+        emit MCAOpened(_merchantId, swipeId, _amount, factorRate, swipePercentage);
     }
 
     function _executeMerchantRepayment(
@@ -70,6 +115,7 @@ abstract contract StewardsLedger is IStewardsLedger {
         Merchant storage merchant = merchants[_info.merchantId];
         uint256 verifiedWeeklyRevenue = merchant.verifiedWeeklyRevenue;
 
+        uint256 remainingRepaymentAmount = _info.repayAmount;
         uint256 totalPrincipalRepaid;
         uint256 totalFactorRepaid;
         bytes32 calculatedHash;
@@ -79,14 +125,14 @@ abstract contract StewardsLedger is IStewardsLedger {
             uint256 packed = _info.swipes[i];
             calculatedHash = _hashSwipe(calculatedHash, packed);
 
-            if (_info.repayAmount != 0) {
-                (uint256 principalPaid, uint256 factorPaid) = _calculateRepayment(packed, verifiedWeeklyRevenue, _info.repayAmount);
+            if (remainingRepaymentAmount != 0) {
+                (uint256 principalPaid, uint256 factorPaid) = _calculateRepayment(packed, verifiedWeeklyRevenue, remainingRepaymentAmount);
 
                 _info.swipes[i] = packed.decreasePrincipalOutstanding(principalPaid);
 
                 totalPrincipalRepaid += principalPaid;
                 totalFactorRepaid += factorPaid;
-                _info.repayAmount -= (principalPaid + factorPaid);
+                remainingRepaymentAmount -= (principalPaid + factorPaid);
             }
         }
 
@@ -97,23 +143,25 @@ abstract contract StewardsLedger is IStewardsLedger {
         );
 
         // do overpayments
-        for (uint256 i; i < _info.swipes.length && _info.repayAmount != 0; ++i) {
+        for (uint256 i; i < _info.swipes.length && remainingRepaymentAmount != 0; ++i) {
             uint256 packed = _info.swipes[i];
-            (uint256 principalPaid, uint256 factorPaid) = _calculateOverpayment(packed, _info.repayAmount);
+            (uint256 principalPaid, uint256 factorPaid) = _calculateOverpayment(packed, remainingRepaymentAmount);
 
             _info.swipes[i] = packed.decreasePrincipalOutstanding(principalPaid);
 
             totalPrincipalRepaid += principalPaid;
             totalFactorRepaid += factorPaid;
-            _info.repayAmount -= (principalPaid + factorPaid);
+            remainingRepaymentAmount -= (principalPaid + factorPaid);
         }
 
         // update merchant
         merchant.outstandingPrincipal -= uint48(totalPrincipalRepaid);
 
         if (_info.isClosureWithWriteoff) {
+            // @dev This is mainly just so we emit the closed events for any MCA that was fully repaid
             _finalizeSwipes(_info.merchantId, _info.swipes, merchant.currentTotalSwipePercentage);
 
+            // @follow-up what parameters do we want here. Maybe merchant closed with writeoff?
             emit MCAWriteoff(_info.merchantId, merchant.outstandingPrincipal);
             merchant.openSwipesHash = bytes32(0);
             merchant.currentTotalSwipePercentage = 0;
@@ -121,11 +169,9 @@ abstract contract StewardsLedger is IStewardsLedger {
 
         } else {
             (merchant.openSwipesHash, merchant.currentTotalSwipePercentage) = _finalizeSwipes(_info.merchantId, _info.swipes, merchant.currentTotalSwipePercentage);
+
+            emit MerchantRepaid(_info.merchantId, _info.repayAmount, totalPrincipalRepaid, totalFactorRepaid, merchant.outstandingPrincipal);
         }
-
-
-        // @follow-up Emit this event even if it was a writeoff with a 0 repay amount
-        emit MerchantRepaid(_info.merchantId, _info.repayAmount, totalPrincipalRepaid, totalFactorRepaid, merchant.outstandingPrincipal);
 
         // @follow-up Do we want to return the new swipe arrays? Probably makes offchain easier but does add a good bit of gas.
         return _info.swipes;
@@ -183,13 +229,17 @@ abstract contract StewardsLedger is IStewardsLedger {
         Merchant storage merchant = merchants[_merchantId];
 
         uint256 creditLimit = calculateCreditLimit(_merchantId);
-        uint256 spent = merchant.outstandingPrincipal + merchant.existingHolds;
+        uint256 spent = uint256(merchant.outstandingPrincipal) + merchant.existingHolds;
 
         if (spent >= creditLimit) {
             return 0;
         } else {
             return creditLimit - spent;
         }
+    }
+
+    function isMerchantEnabled(uint256 _merchantId) public view returns (bool) {
+        return merchants[_merchantId].enabled;
     }
 
     // ========================================================

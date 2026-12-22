@@ -4,7 +4,8 @@ pragma solidity ^0.8.13;
 import { Test } from "forge-std/Test.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-import { IStewardsRainAuthRouter } from "../../../contracts/rain/IStewardsRainAuthRouter.sol";
+import { IStewardsLedger } from "../../../contracts/rain/interfaces/IStewardsLedger.sol";
+import { IStewardsRainAuthRouter } from "../../../contracts/rain/interfaces/IStewardsRainAuthRouter.sol";
 import { StewardsRainAuthRouter } from "../../../contracts/rain/StewardsRainAuthRouter.sol";
 import { PackedSwipes } from "../../../contracts/rain/PackedSwipes.sol";
 
@@ -49,7 +50,7 @@ contract StewardsRainAuthRouterHandler is Test {
     }
 
     function createAndSettleSwipe(uint256 _amountSeed) external {
-        IStewardsRainAuthRouter.Merchant memory merchant = router.getMerchant(merchantId);
+        IStewardsLedger.Merchant memory merchant = router.getMerchant(merchantId);
         if (!merchant.enabled) return;
 
         uint256 creditLimit = router.calculateCreditLimit(merchantId);
@@ -89,19 +90,19 @@ contract StewardsRainAuthRouterHandler is Test {
     }
 
     function updateVerifiedWeeklyRevenue(uint256 _revenueSeed) external {
-        IStewardsRainAuthRouter.Merchant memory merchant = router.getMerchant(merchantId);
+        IStewardsLedger.Merchant memory merchant = router.getMerchant(merchantId);
         merchant.verifiedWeeklyRevenue = bound(_revenueSeed, MIN_WEEKLY_REVENUE, MAX_WEEKLY_REVENUE);
         _configureMerchant(merchant);
     }
 
     function updateFactorForNewSwipes(uint256 _factorSeed) external {
-        IStewardsRainAuthRouter.Merchant memory merchant = router.getMerchant(merchantId);
+        IStewardsLedger.Merchant memory merchant = router.getMerchant(merchantId);
         merchant.factorForNewSwipes = uint32(bound(_factorSeed, ONE_FACTOR_BPS, 2 * ONE_FACTOR_BPS));
         _configureMerchant(merchant);
     }
 
     function setMaxSpecifiedPercentage(uint256 _percentageSeed) external {
-        IStewardsRainAuthRouter.Merchant memory merchant = router.getMerchant(merchantId);
+        IStewardsLedger.Merchant memory merchant = router.getMerchant(merchantId);
         merchant.maxSpecifiedPercentage = bound(_percentageSeed, 0, ONE_FACTOR_BPS);
         _configureMerchant(merchant);
     }
@@ -114,7 +115,7 @@ contract StewardsRainAuthRouterHandler is Test {
         return _swipes.length;
     }
 
-    function _appendSwipe(IStewardsRainAuthRouter.Merchant memory _merchant, uint48 _amount) internal {
+    function _appendSwipe(IStewardsLedger.Merchant memory _merchant, uint48 _amount) internal {
         uint256 swipePercentage = uint256(_amount) * _merchant.factorForNewSwipes / _merchant.verifiedWeeklyRevenue / 52;
         _swipes.push(PackedSwipes.packSwipe(
             _merchant.swipesCounter,
@@ -126,7 +127,7 @@ contract StewardsRainAuthRouterHandler is Test {
     }
 
     function _repay(uint256 _amount) internal {
-        IStewardsRainAuthRouter.MerchantRepaymentInfo memory info = IStewardsRainAuthRouter.MerchantRepaymentInfo({
+        IStewardsLedger.MerchantRepaymentInfo memory info = IStewardsLedger.MerchantRepaymentInfo({
             merchantId: merchantId,
             swipes: _swipes,
             repayAmount: _amount,
@@ -147,7 +148,7 @@ contract StewardsRainAuthRouterHandler is Test {
         }
     }
 
-    function _configureMerchant(IStewardsRainAuthRouter.Merchant memory _merchant) internal {
+    function _configureMerchant(IStewardsLedger.Merchant memory _merchant) internal {
         vm.prank(dolomiteOwner);
         router.ownerConfigureMerchant(
             merchantId,
