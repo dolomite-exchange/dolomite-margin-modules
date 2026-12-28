@@ -2,21 +2,18 @@
 pragma solidity ^0.8.13;
 
 import { Test } from "forge-std/Test.sol";
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import { IStewardsLedger } from "../../../contracts/rain/interfaces/IStewardsLedger.sol";
-import { IStewardsRainAuthRouter } from "../../../contracts/rain/interfaces/IStewardsRainAuthRouter.sol";
-import { StewardsRainAuthRouter } from "../../../contracts/rain/StewardsRainAuthRouter.sol";
 import { PackedSwipes } from "../../../contracts/rain/PackedSwipes.sol";
+import { MockStewardsLedger } from "../../../contracts/test/MockStewardsLedger.sol";
 
 
 /**
- * @notice Drives one merchant's ledger using combined authorization/settlement and single-merchant repayments.
- * @dev The fixture must configure a fresh merchant, authorize this handler as a relayer, fund the Stewards vault,
- *      and fund the repayment payer with USDC and approve the router to spend it. Ledger amounts use two decimal
- *      places: 100 represents one dollar. Swipe amounts, repayments, and verified weekly revenue are all in cents.
+ * @notice Drives one merchant's ledger directly, without a fork or token transfers.
+ * @dev The fixture must configure a fresh merchant. Swipe amounts, repayments, and verified weekly revenue
+ *      are all in cents: 100 represents one dollar.
  */
-contract StewardsRainAuthRouterHandler is Test {
+contract StewardsLedgerHandler is Test {
     using PackedSwipes for uint256;
 
     uint256 public constant ONE_CENT_DECIMALS_ADJUSTMENT = 100;
@@ -25,53 +22,36 @@ contract StewardsRainAuthRouterHandler is Test {
     uint256 public constant MIN_WEEKLY_REVENUE = 100 * ONE_CENT_DECIMALS_ADJUSTMENT;
     uint256 public constant MAX_WEEKLY_REVENUE = 100_000 * ONE_CENT_DECIMALS_ADJUSTMENT;
 
-    StewardsRainAuthRouter public immutable router;
-    IERC20 public immutable usdc;
+    MockStewardsLedger public immutable ledger;
     uint256 public immutable merchantId;
-    address public immutable repaymentPayer;
-    address public immutable dolomiteOwner;
     uint256 public immutable ONE_FACTOR_BPS;
 
-    uint256 public authCounter;
     uint256[] private _swipes;
 
-    constructor(
-        StewardsRainAuthRouter _router,
-        uint256 _merchantId,
-        address _repaymentPayer,
-        address _dolomiteOwner
-    ) {
-        router = _router;
+    constructor(MockStewardsLedger _ledger, uint256 _merchantId) {
+        ledger = _ledger;
         merchantId = _merchantId;
-        repaymentPayer = _repaymentPayer;
-        dolomiteOwner = _dolomiteOwner;
-        ONE_FACTOR_BPS = _router.ONE_FACTOR_BPS();
-        usdc = IERC20(_router.DOLOMITE_MARGIN().getMarketTokenAddress(_router.USDC_MARKET_ID()));
+        ONE_FACTOR_BPS = _ledger.ONE_FACTOR_BPS();
     }
 
-    function createAndSettleSwipe(uint256 _amountSeed) external {
-        IStewardsLedger.Merchant memory merchant = router.getMerchant(merchantId);
-        if (!merchant.enabled) return;
+    function createSwipe(uint256 _amountSeed) external {
+        IStewardsLedger.Merchant memory merchant = ledger.getMerchant(merchantId);
+        vm.assume(merchant.enabled);
 
-        uint256 creditLimit = router.calculateCreditLimit(merchantId);
+        uint256 creditLimit = ledger.calculateCreditLimit(merchantId);
         uint256 usedCredit = uint256(merchant.outstandingPrincipal) + merchant.existingHolds;
-        if (usedCredit >= creditLimit) return;
+        vm.assume(creditLimit > usedCredit);
 
         uint256 maxAmount = creditLimit - usedCredit;
         if (maxAmount > MAX_SWIPE_AMOUNT) maxAmount = MAX_SWIPE_AMOUNT;
         uint48 amount = uint48(bound(_amountSeed, ONE_CENT, maxAmount));
 
-        bytes32 authId = keccak256(abi.encode(address(this), merchantId, authCounter++));
-        bytes32 authHash = keccak256(abi.encode(authId, amount));
-        (IStewardsRainAuthRouter.AuthStatus status,) = router.fundAuth(authId, merchantId, amount, authHash);
-        if (status != IStewardsRainAuthRouter.AuthStatus.APPROVED) return;
-
-        router.settleTransaction(authId, merchantId, amount, authHash);
+        ledger.openMCA(merchantId, amount);
         _appendSwipe(merchant, amount);
     }
 
     function repayRandomAmount(uint256 _amountSeed) external {
-        if (_swipes.length == 0) return;
+        vm.assume(_swipes.length > 0);
 
         uint256 outstanding;
         for (uint256 i; i < _swipes.length; ++i) {
@@ -84,25 +64,25 @@ contract StewardsRainAuthRouterHandler is Test {
     }
 
     function repayExpectedAmount() external {
-        if (_swipes.length == 0) return;
+        vm.assume(_swipes.length > 0);
 
-        _repay(router.getExpectedRepaymentAmount(merchantId));
+        _repay(ledger.getExpectedRepaymentAmount(merchantId));
     }
 
     function updateVerifiedWeeklyRevenue(uint256 _revenueSeed) external {
-        IStewardsLedger.Merchant memory merchant = router.getMerchant(merchantId);
+        IStewardsLedger.Merchant memory merchant = ledger.getMerchant(merchantId);
         merchant.verifiedWeeklyRevenue = bound(_revenueSeed, MIN_WEEKLY_REVENUE, MAX_WEEKLY_REVENUE);
         _configureMerchant(merchant);
     }
 
     function updateFactorForNewSwipes(uint256 _factorSeed) external {
-        IStewardsLedger.Merchant memory merchant = router.getMerchant(merchantId);
+        IStewardsLedger.Merchant memory merchant = ledger.getMerchant(merchantId);
         merchant.factorForNewSwipes = uint32(bound(_factorSeed, ONE_FACTOR_BPS, 2 * ONE_FACTOR_BPS));
         _configureMerchant(merchant);
     }
 
     function setMaxSpecifiedPercentage(uint256 _percentageSeed) external {
-        IStewardsLedger.Merchant memory merchant = router.getMerchant(merchantId);
+        IStewardsLedger.Merchant memory merchant = ledger.getMerchant(merchantId);
         merchant.maxSpecifiedPercentage = bound(_percentageSeed, 0, ONE_FACTOR_BPS);
         _configureMerchant(merchant);
     }
@@ -133,24 +113,23 @@ contract StewardsRainAuthRouterHandler is Test {
             repayAmount: _amount,
             isClosureWithWriteoff: false
         });
-        // Single-merchant repay uses transferFrom; the signature fields are unused.
-        IStewardsRainAuthRouter.RepaymentAuthParams memory authParams;
-        authParams.from = repaymentPayer;
-        uint256[] memory updatedSwipes = router.repay(info, authParams);
+        uint256[] memory updatedSwipes = ledger.repay(info);
 
-        // The router returns updated balances, including entries omitted from its finalized open-swipes hash.
-        delete _swipes;
+        // Preserve the order of open swipes when removing fully repaid entries.
+        uint256 writeIndex;
         for (uint256 i; i < updatedSwipes.length; ++i) {
             uint256 packed = updatedSwipes[i];
             if (packed.getPrincipalOutstanding() != 0) {
-                _swipes.push(packed);
+                _swipes[writeIndex++] = packed;
             }
+        }
+        while (_swipes.length > writeIndex) {
+            _swipes.pop();
         }
     }
 
     function _configureMerchant(IStewardsLedger.Merchant memory _merchant) internal {
-        vm.prank(dolomiteOwner);
-        router.ownerConfigureMerchant(
+        ledger.configureMerchant(
             merchantId,
             _merchant.verifiedWeeklyRevenue,
             _merchant.maxSpecifiedPercentage,

@@ -33,6 +33,7 @@ import { IStewardsLedger } from "./interfaces/IStewardsLedger.sol";
  * @author  Dolomite
  *
  * @notice  Abstract contract for storing MCA's onto a ledger
+ * @dev     IMPORTANT - This contract assumes all amounts coming in have 6 decimals
  */
 abstract contract StewardsLedger is IStewardsLedger {
     using PackedSwipes for uint256;

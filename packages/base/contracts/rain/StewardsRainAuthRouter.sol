@@ -22,15 +22,15 @@ pragma solidity ^0.8.9;
 
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-
-import { Require } from "../protocol/lib/Require.sol";
-import { RouterBase } from "../routers/RouterBase.sol";
-import { IStewardsRainAuthRouter } from "./interfaces/IStewardsRainAuthRouter.sol";
+import { StewardsLedger } from "./StewardsLedger.sol";
 import { IERC20WithAuthorization } from "../interfaces/IERC20WithAuthorization.sol";
 import { AccountActionLib } from "../lib/AccountActionLib.sol";
 import { AccountBalanceLib } from "../lib/AccountBalanceLib.sol";
 import { IDolomiteStructs } from "../protocol/interfaces/IDolomiteStructs.sol";
-import { StewardsLedger } from "./StewardsLedger.sol";
+import { Require } from "../protocol/lib/Require.sol";
+import { RouterBase } from "../routers/RouterBase.sol";
+import { IStewardsRainAuthRouter } from "./interfaces/IStewardsRainAuthRouter.sol";
+
 
 
 /**
@@ -40,6 +40,7 @@ import { StewardsLedger } from "./StewardsLedger.sol";
  * @notice  Router for handling Rain card authorization flows funded by borrowing USD stablecoin
  *          from a shared Stewards collateral vault on Dolomite Margin, with support for batched
  *          merchant repayments authorized via EIP-3009.
+ * @dev     IMPORTANT - This contract assumes all amounts coming in have 6 decimals
  */
 contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuthRouter {
     using SafeERC20 for IERC20;
@@ -52,7 +53,6 @@ contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuth
 
     bytes32 public constant SETTLEMENT_TYPE_IDENTIFIER = keccak256("Stewards.MerchantBatchRepayment.v1");
     uint256 public constant MAX_BATCH_SIZE = 128;
-    uint256 public constant CENTS_TO_USDC = 10_000;
 
     uint256 public immutable USDC_MARKET_ID;
 
@@ -216,7 +216,7 @@ contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuth
                 sign: false,
                 denomination: IDolomiteStructs.AssetDenomination.Wei,
                 ref: IDolomiteStructs.AssetReference.Delta,
-                value: uint256(_settlementAmount) * CENTS_TO_USDC
+                value: uint256(_settlementAmount)
             }),
             AccountBalanceLib.BalanceCheckFlag.None
         );
@@ -229,7 +229,7 @@ contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuth
     ) external returns (uint256[] memory) {
         // @todo add msg.sender validation
         address usdcToken = DOLOMITE_MARGIN().getMarketTokenAddress(USDC_MARKET_ID);
-        uint256 repayAmountWei = _info.repayAmount * CENTS_TO_USDC;
+        uint256 repayAmountWei = _info.repayAmount;
 
         IERC20(usdcToken).safeTransferFrom(_authParams.from, address(this), repayAmountWei);
         IERC20(usdcToken).safeApprove(address(DOLOMITE_MARGIN()), repayAmountWei);
@@ -288,7 +288,7 @@ contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuth
         IERC20WithAuthorization(usdcToken).receiveWithAuthorization(
             _authParams.from,
             address(this),
-            totalAmount * CENTS_TO_USDC,
+            totalAmount,
             _authParams.validAfter,
             _authParams.validBefore,
             batchDigest,
@@ -297,7 +297,7 @@ contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuth
             _authParams.s
         );
 
-        IERC20(usdcToken).safeApprove(address(DOLOMITE_MARGIN()), totalAmount * CENTS_TO_USDC);
+        IERC20(usdcToken).safeApprove(address(DOLOMITE_MARGIN()), totalAmount);
         AccountActionLib.deposit(
             DOLOMITE_MARGIN(),
             stewardsVaultOwner,
@@ -308,7 +308,7 @@ contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuth
                 sign: true,
                 denomination: IDolomiteStructs.AssetDenomination.Wei,
                 ref: IDolomiteStructs.AssetReference.Delta,
-                value: totalAmount * CENTS_TO_USDC
+                value: totalAmount
             })
         );
 
