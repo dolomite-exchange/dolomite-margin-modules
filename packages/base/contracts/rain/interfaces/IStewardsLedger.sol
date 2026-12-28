@@ -33,8 +33,8 @@ interface IStewardsLedger {
         uint256 maxSpecifiedPercentage;
         uint32 factorForNewSwipes;
 
-        uint48 outstandingPrincipal;
-        uint48 existingHolds;
+        uint64 outstandingPrincipal;
+        uint64 existingHolds;
         uint32 currentTotalSwipePercentage;
         uint24 swipesCounter;
         bytes32 openSwipesHash;
@@ -48,16 +48,10 @@ interface IStewardsLedger {
 
     struct Swipe {
         uint24 swipeId;
-        uint48 amount;
-        uint48 principalOutstanding;
+        uint64 amount;
+        uint64 principalOutstanding;
         uint32 factorRate;
         uint32 swipePercentage;
-        bool discountApplied; // if true, the swipe must be closed out in same transaction
-    }
-
-    struct WriteOffInfo {
-        uint48 principalWriteoff;
-        uint48 factorWriteoff; 
     }
 
     struct MerchantRepaymentInfo {
@@ -74,7 +68,7 @@ interface IStewardsLedger {
     event MCAOpened(
         uint256 indexed merchantId,
         uint24 swipeId,
-        uint48 amount,
+        uint64 amount,
         uint32 factorRate,
         uint32 swipePercentage
     );
@@ -86,7 +80,7 @@ interface IStewardsLedger {
 
     event MCAWriteoff(
         uint256 indexed merchantId,
-        uint48 principalWriteoff
+        uint64 principalWriteoff
     );
 
     event MerchantConfigured(

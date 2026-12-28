@@ -71,12 +71,12 @@ describe('StewardsRainAuthRouter', () => {
     weeklyRevenue: BigNumberish = verifiedWeeklyRevenue,
   ): BigNumber {
     const swipePercentage = BigNumber.from(amount).mul(factorForNewSwipes).div(weeklyRevenue).div(52);
-    // Match PackedSwipes: uint24 swipeId, two uint48 amounts, uint32 factor rate, uint32 percentage.
+    // Match PackedSwipes: uint24 swipeId, two uint64 amounts, uint32 factor rate, uint32 percentage.
     return BigNumber.from(swipeId)
       .or(BigNumber.from(amount).shl(24))
-      .or(BigNumber.from(principalOutstanding).shl(72))
-      .or(BigNumber.from(factorForNewSwipes).shl(120))
-      .or(swipePercentage.shl(152));
+      .or(BigNumber.from(principalOutstanding).shl(88))
+      .or(BigNumber.from(factorForNewSwipes).shl(152))
+      .or(swipePercentage.shl(184));
   }
 
   function hashSwipes(swipes: BigNumberish[]): string {

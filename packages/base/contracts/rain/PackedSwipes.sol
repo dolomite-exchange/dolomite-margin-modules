@@ -37,19 +37,19 @@ library PackedSwipes {
 
     uint256 private constant SWIPE_ID_OFFSET = 0;
     uint256 private constant AMOUNT_OFFSET = 24;
-    uint256 private constant PRINCIPAL_OFFSET = 72;
-    uint256 private constant FACTOR_RATE_OFFSET = 120;
-    uint256 private constant SWIPE_PERCENTAGE_OFFSET = 152;
+    uint256 private constant PRINCIPAL_OFFSET = 88;
+    uint256 private constant FACTOR_RATE_OFFSET = 152;
+    uint256 private constant SWIPE_PERCENTAGE_OFFSET = 184;
 
-    uint256 private constant UINT48_MASK = type(uint48).max;
+    uint256 private constant UINT64_MASK = type(uint64).max;
     uint256 private constant UINT32_MASK = type(uint32).max;
 
 
     /**
      * struct Swipe {
      *   uint24 swipeId;
-     *   uint48 amount;
-     *   uint48 principalOutstanding;
+     *   uint64 amount;
+     *   uint64 principalOutstanding;
      *   uint32 factorRate;
      *   uint32 swipePercentage;
      * }
@@ -67,14 +67,14 @@ library PackedSwipes {
 
     function getAmount(
         uint256 _packed
-    ) internal pure returns (uint48) {
-        return uint48(_packed >> AMOUNT_OFFSET);
+    ) internal pure returns (uint64) {
+        return uint64(_packed >> AMOUNT_OFFSET);
     }
 
     function getPrincipalOutstanding(
         uint256 _packed
-    ) internal pure returns (uint48) {
-        return uint48(_packed >> PRINCIPAL_OFFSET);
+    ) internal pure returns (uint64) {
+        return uint64(_packed >> PRINCIPAL_OFFSET);
     }
 
     function getFactorRate(
@@ -95,22 +95,22 @@ library PackedSwipes {
 
     function setPrincipalOutstanding(
         uint256 _packed,
-        uint48 _principalOutstanding
+        uint64 _principalOutstanding
     ) internal pure returns (uint256) {
-        return (_packed & ~(UINT48_MASK << PRINCIPAL_OFFSET)) | (uint256(_principalOutstanding) << PRINCIPAL_OFFSET);
+        return (_packed & ~(UINT64_MASK << PRINCIPAL_OFFSET)) | (uint256(_principalOutstanding) << PRINCIPAL_OFFSET);
     }
 
     function decreasePrincipalOutstanding(
         uint256 _packed,
         uint256 _amount
     ) internal pure returns (uint256) {
-        return setPrincipalOutstanding(_packed, uint48(getPrincipalOutstanding(_packed) - _amount));
+        return setPrincipalOutstanding(_packed, uint64(getPrincipalOutstanding(_packed) - _amount));
     }
 
     function packSwipe(
         uint24 _swipeId,
-        uint48 _amount,
-        uint48 _principalOutstanding,
+        uint64 _amount,
+        uint64 _principalOutstanding,
         uint32 _factorRate,
         uint32 _swipePercentage
     ) internal pure returns (uint256) {

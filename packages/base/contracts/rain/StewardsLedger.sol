@@ -20,6 +20,7 @@
 
 pragma solidity ^0.8.9;
 
+import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 import { SafeCast } from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import { PackedSwipes } from "./PackedSwipes.sol";
@@ -33,17 +34,17 @@ import { IStewardsLedger } from "./interfaces/IStewardsLedger.sol";
  * @author  Dolomite
  *
  * @notice  Abstract contract for storing MCA's onto a ledger
- * @dev     IMPORTANT - This contract assumes all amounts coming in have 6 decimals
  */
 abstract contract StewardsLedger is IStewardsLedger {
     using PackedSwipes for uint256;
+    using Math for uint256;
 
     // ========================================================
     // ====================== Constants =======================
     // ========================================================
 
     bytes32 private constant _FILE = "StewardsLedger";
-    uint32 public constant ONE_FACTOR_BPS = 10_000_000;
+    uint32 public constant ONE_FACTOR_BPS = 1_000_000;
 
     // ========================================================
     // ======================= Storage ========================
@@ -72,15 +73,15 @@ abstract contract StewardsLedger is IStewardsLedger {
         emit MerchantConfigured(_merchantId, _verifiedWeeklyRevenue, _maxSpecifiedPercentage, _factorForNewSwipes, _enabled);
     }
 
-    function _placeHold(uint256 _merchantId, uint48 _holdAmount) internal {
+    function _placeHold(uint256 _merchantId, uint64 _holdAmount) internal {
         merchants[_merchantId].existingHolds += _holdAmount;
     }
 
-    function _releaseHold(uint256 _merchantId, uint48 _holdAmount) internal {
+    function _releaseHold(uint256 _merchantId, uint64 _holdAmount) internal {
         merchants[_merchantId].existingHolds -= _holdAmount;
     }
 
-    function _openMCA(uint256 _merchantId, uint48 _amount) internal {
+    function _openMCA(uint256 _merchantId, uint64 _amount) internal {
         Merchant storage merchant = merchants[_merchantId];
 
         uint32 factorRate = merchant.factorForNewSwipes;
@@ -264,14 +265,13 @@ abstract contract StewardsLedger is IStewardsLedger {
         uint256 principalOutstanding = _packed.getPrincipalOutstanding();
         uint256 factorRate = _packed.getFactorRate();
 
-        uint256 expectedPaymentAmount = _verifiedWeeklyRevenue * _packed.getSwipePercentage() / ONE_FACTOR_BPS;
+        uint256 expectedPaymentAmount = _verifiedWeeklyRevenue.mulDiv(_packed.getSwipePercentage(), ONE_FACTOR_BPS);
         uint256 paymentAmount = _repayAmount < expectedPaymentAmount ? _repayAmount : expectedPaymentAmount;
 
-        principalRepaid = paymentAmount * ONE_FACTOR_BPS / factorRate;
+        principalRepaid = paymentAmount.mulDiv(ONE_FACTOR_BPS, factorRate, Math.Rounding.Up);
         if (principalRepaid > principalOutstanding) {
-            // @audit check rounding issues
             principalRepaid = principalOutstanding;
-            paymentAmount = principalOutstanding * factorRate / ONE_FACTOR_BPS;
+            paymentAmount = principalOutstanding.mulDiv(factorRate, ONE_FACTOR_BPS);
         }
 
         factorRepaid = paymentAmount - principalRepaid;
@@ -291,7 +291,7 @@ abstract contract StewardsLedger is IStewardsLedger {
             return (principalOutstanding, paymentToClose - principalOutstanding);
         }
 
-        principalRepaid = _repayAmount * ONE_FACTOR_BPS / factorRate;
+        principalRepaid = _repayAmount.mulDiv(ONE_FACTOR_BPS, factorRate, Math.Rounding.Up);
         return (principalRepaid, _repayAmount - principalRepaid);
     }
 
