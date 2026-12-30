@@ -10,8 +10,8 @@ import { setupCoreProtocol, setupWETHBalance } from '../utils/setup';
 
 const merchantId = 0;
 const verifiedWeeklyRevenue = 500_000; // $5000 with 2 decimals
-const maxSpecifiedPercentage = 500_000; // 5% of BASE.
-const factorForNewSwipes = 14_000_000; // 1.4x BASE.
+const maxSpecifiedPercentage = 50_000_000_000; // 5% of BASE.
+const factorForNewSwipes = 1_400_000_000_000; // 1.4x BASE.
 const hundred_dollar_swipe = 10_000;
 
 describe('StewardsRainAuthRouter', () => {
@@ -71,12 +71,12 @@ describe('StewardsRainAuthRouter', () => {
     weeklyRevenue: BigNumberish = verifiedWeeklyRevenue,
   ): BigNumber {
     const swipePercentage = BigNumber.from(amount).mul(factorForNewSwipes).div(weeklyRevenue).div(52);
-    // Match PackedSwipes: uint24 swipeId, two uint64 amounts, uint32 factor rate, uint32 percentage.
+    // Match PackedSwipes: uint24 swipeId, two uint64 amounts, uint48 factor rate, uint48 percentage.
     return BigNumber.from(swipeId)
       .or(BigNumber.from(amount).shl(24))
       .or(BigNumber.from(principalOutstanding).shl(88))
       .or(BigNumber.from(factorForNewSwipes).shl(152))
-      .or(swipePercentage.shl(184));
+      .or(swipePercentage.shl(200));
   }
 
   function hashSwipes(swipes: BigNumberish[]): string {

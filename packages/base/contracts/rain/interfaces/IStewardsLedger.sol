@@ -31,11 +31,11 @@ interface IStewardsLedger {
     struct Merchant {
         uint256 verifiedWeeklyRevenue;
         uint256 maxSpecifiedPercentage;
-        uint32 factorForNewSwipes;
+        uint48 factorForNewSwipes;
 
         uint64 outstandingPrincipal;
         uint64 existingHolds;
-        uint32 currentTotalSwipePercentage;
+        uint48 currentTotalSwipePercentage;
         uint24 swipesCounter;
         bytes32 openSwipesHash;
         
@@ -50,8 +50,8 @@ interface IStewardsLedger {
         uint24 swipeId;
         uint64 amount;
         uint64 principalOutstanding;
-        uint32 factorRate;
-        uint32 swipePercentage;
+        uint48 factorRate;
+        uint48 swipePercentage;
     }
 
     struct MerchantRepaymentInfo {
@@ -69,8 +69,8 @@ interface IStewardsLedger {
         uint256 indexed merchantId,
         uint24 swipeId,
         uint64 amount,
-        uint32 factorRate,
-        uint32 swipePercentage
+        uint48 factorRate,
+        uint48 swipePercentage
     );
 
     event MCAClosed(
@@ -87,7 +87,7 @@ interface IStewardsLedger {
         uint256 indexed merchantId,
         uint256 verifiedWeeklyRevenue,
         uint256 maxSpecifiedPercentage,
-        uint32 factorForNewSwipes,
+        uint48 factorForNewSwipes,
         bool enabled
     );
 

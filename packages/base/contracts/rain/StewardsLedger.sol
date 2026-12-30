@@ -44,7 +44,7 @@ abstract contract StewardsLedger is IStewardsLedger {
     // ========================================================
 
     bytes32 private constant _FILE = "StewardsLedger";
-    uint32 public constant ONE_FACTOR_BPS = 1_000_000;
+    uint48 public constant ONE_FACTOR_BPS = 1_000_000_000_000;
 
     // ========================================================
     // ======================= Storage ========================
@@ -60,7 +60,7 @@ abstract contract StewardsLedger is IStewardsLedger {
         uint256 _merchantId,
         uint256 _verifiedWeeklyRevenue,
         uint256 _maxSpecifiedPercentage,
-        uint32 _factorForNewSwipes,
+        uint48 _factorForNewSwipes,
         bool _enabled
     ) internal {
         Merchant storage merchant = merchants[_merchantId];
@@ -84,7 +84,7 @@ abstract contract StewardsLedger is IStewardsLedger {
     function _openMCA(uint256 _merchantId, uint64 _amount) internal {
         Merchant storage merchant = merchants[_merchantId];
 
-        uint32 factorRate = merchant.factorForNewSwipes;
+        uint48 factorRate = merchant.factorForNewSwipes;
         Require.that(
             factorRate >= ONE_FACTOR_BPS,
             _FILE,
@@ -97,7 +97,7 @@ abstract contract StewardsLedger is IStewardsLedger {
         );
 
         uint24 swipeId = merchant.swipesCounter++;
-        uint32 swipePercentage = SafeCast.toUint32(
+        uint48 swipePercentage = SafeCast.toUint48(
             _calculateSwipePercentage(_amount, factorRate, merchant.verifiedWeeklyRevenue)
         );
 
@@ -158,6 +158,14 @@ abstract contract StewardsLedger is IStewardsLedger {
 
         // update merchant
         merchant.outstandingPrincipal -= uint48(totalPrincipalRepaid);
+        merchant.totalRepaidAmount += _info.repayAmount;
+        merchant.totalPrincipalRepaid += totalPrincipalRepaid;
+
+        Require.that(
+            _info.repayAmount == totalPrincipalRepaid + totalFactorRepaid,
+            _FILE,
+            "Invalid repayAmount"
+        );
 
         if (_info.isClosureWithWriteoff) {
             // @dev This is mainly just so we emit the closed events for any MCA that was fully repaid
@@ -182,8 +190,8 @@ abstract contract StewardsLedger is IStewardsLedger {
     function _finalizeSwipes(
         uint256 _merchantId,
         uint256[] memory _swipes,
-        uint32 _currentSwipeTotal
-    ) internal returns (bytes32 newHash, uint32 newTotalSwipePercentage) {
+        uint48 _currentSwipeTotal
+    ) internal returns (bytes32 newHash, uint48 newTotalSwipePercentage) {
         for (uint256 i; i < _swipes.length; ++i) {
             uint256 packed = _swipes[i];
 
@@ -205,6 +213,14 @@ abstract contract StewardsLedger is IStewardsLedger {
 
     function getMerchant(uint256 _merchantId) external view returns (Merchant memory) {
         return merchants[_merchantId];
+    }
+
+    function getMerchantTotalRepaidAmount(uint256 _merchantId) external view returns (uint256) {
+        return merchants[_merchantId].totalRepaidAmount;
+    }
+
+    function getMerchantTotalPrincipalRepaid(uint256 _merchantId) external view returns (uint256) {
+        return merchants[_merchantId].totalPrincipalRepaid;
     }
 
     /// @notice Returns the expected weekly repayment in cents, capped by the merchant's maximum specified percentage.
@@ -301,6 +317,7 @@ abstract contract StewardsLedger is IStewardsLedger {
         uint256 _factorRate,
         uint256 _verifiedWeeklyRevenue
     ) internal pure returns (uint256) {
-        return _amount * _factorRate / _verifiedWeeklyRevenue / 52;
+        // @audit do we want to enforce this is at least 1
+        return _amount * _factorRate / (_verifiedWeeklyRevenue * 52);
     }
 }

@@ -13,8 +13,8 @@ contract PackedSwipesTest is Test {
         uint24 _swipeId,
         uint64 _amount,
         uint64 _principalOutstanding,
-        uint32 _factorRate,
-        uint32 _swipePercentage
+        uint48 _factorRate,
+        uint48 _swipePercentage
     ) public pure {
         uint256 packed = PackedSwipes.packSwipe(
             _swipeId,
@@ -26,7 +26,7 @@ contract PackedSwipesTest is Test {
 
         // Check the byte layout independently of the library's offsets and getters.
         uint256 expected = uint256(bytes32(abi.encodePacked(
-            uint40(0), _swipePercentage, _factorRate, _principalOutstanding, _amount, _swipeId
+            uint8(0), _swipePercentage, _factorRate, _principalOutstanding, _amount, _swipeId
         )));
         assertEq(packed, expected);
         assertEq(packed.getSwipeId(), _swipeId);
@@ -44,7 +44,7 @@ contract PackedSwipesTest is Test {
         assertEq(updated.getAmount(), _packed.getAmount());
         assertEq(updated.getFactorRate(), _packed.getFactorRate());
         assertEq(updated.getSwipePercentage(), _packed.getSwipePercentage());
-        assertEq(updated >> 216, _packed >> 216);
+        assertEq(updated >> 248, _packed >> 248);
     }
 
     function test_decreasePrincipalOutstanding(uint256 _packed, uint256 _amountSeed) public pure {
@@ -57,7 +57,7 @@ contract PackedSwipesTest is Test {
         assertEq(updated.getAmount(), _packed.getAmount());
         assertEq(updated.getFactorRate(), _packed.getFactorRate());
         assertEq(updated.getSwipePercentage(), _packed.getSwipePercentage());
-        assertEq(updated >> 216, _packed >> 216);
+        assertEq(updated >> 248, _packed >> 248);
 
         // Exercise both repayment boundaries for every generated swipe.
         assertEq(_packed.decreasePrincipalOutstanding(0), _packed);

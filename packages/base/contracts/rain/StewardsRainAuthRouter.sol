@@ -324,7 +324,7 @@ contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuth
         uint256 _merchantId,
         uint256 _verifiedWeeklyRevenue,
         uint256 _maxSpecifiedPercentage,
-        uint32 _factorForNewSwipes,
+        uint48 _factorForNewSwipes,
         bool _enabled
     ) external onlyDolomiteMarginOwner(msg.sender) {
         // @follow-up Should this be a stewards address instead of dolomite margin owner?

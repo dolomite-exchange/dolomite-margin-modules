@@ -39,10 +39,9 @@ library PackedSwipes {
     uint256 private constant AMOUNT_OFFSET = 24;
     uint256 private constant PRINCIPAL_OFFSET = 88;
     uint256 private constant FACTOR_RATE_OFFSET = 152;
-    uint256 private constant SWIPE_PERCENTAGE_OFFSET = 184;
+    uint256 private constant SWIPE_PERCENTAGE_OFFSET = 200;
 
     uint256 private constant UINT64_MASK = type(uint64).max;
-    uint256 private constant UINT32_MASK = type(uint32).max;
 
 
     /**
@@ -50,8 +49,8 @@ library PackedSwipes {
      *   uint24 swipeId;
      *   uint64 amount;
      *   uint64 principalOutstanding;
-     *   uint32 factorRate;
-     *   uint32 swipePercentage;
+     *   uint48 factorRate;
+     *   uint48 swipePercentage;
      * }
      */
 
@@ -79,14 +78,14 @@ library PackedSwipes {
 
     function getFactorRate(
         uint256 _packed
-    ) internal pure returns (uint32) {
-        return uint32(_packed >> FACTOR_RATE_OFFSET);
+    ) internal pure returns (uint48) {
+        return uint48(_packed >> FACTOR_RATE_OFFSET);
     }
 
     function getSwipePercentage(
         uint256 _packed
-    ) internal pure returns (uint32) {
-        return uint32(_packed >> SWIPE_PERCENTAGE_OFFSET);
+    ) internal pure returns (uint48) {
+        return uint48(_packed >> SWIPE_PERCENTAGE_OFFSET);
     }
 
     // ========================================================
@@ -111,8 +110,8 @@ library PackedSwipes {
         uint24 _swipeId,
         uint64 _amount,
         uint64 _principalOutstanding,
-        uint32 _factorRate,
-        uint32 _swipePercentage
+        uint48 _factorRate,
+        uint48 _swipePercentage
     ) internal pure returns (uint256) {
         return (uint256(_swipeId) << SWIPE_ID_OFFSET)
             | (uint256(_amount) << AMOUNT_OFFSET)

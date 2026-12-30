@@ -12,7 +12,7 @@ contract MockStewardsLedger is StewardsLedger {
         uint256 _merchantId,
         uint256 _verifiedWeeklyRevenue,
         uint256 _maxSpecifiedPercentage,
-        uint32 _factorForNewSwipes,
+        uint48 _factorForNewSwipes,
         bool _enabled
     ) external {
         _configureMerchant(
@@ -38,5 +38,13 @@ contract MockStewardsLedger is StewardsLedger {
 
     function repay(MerchantRepaymentInfo memory _info) external returns (uint256[] memory) {
         return _executeMerchantRepayment(_info);
+    }
+
+    function calculateRepayment(
+        uint256 _packed,
+        uint256 _verifiedWeeklyRevenue,
+        uint256 _repayAmount
+    ) external pure returns (uint256 principalRepaid, uint256 factorRepaid) {
+        return _calculateRepayment(_packed, _verifiedWeeklyRevenue, _repayAmount);
     }
 }

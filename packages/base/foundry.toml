@@ -16,6 +16,6 @@ remappings = [
 [fuzz]
 
 [invariant]
-runs = 256
+runs = 500
 depth = 1000
 fail_on_revert = true
