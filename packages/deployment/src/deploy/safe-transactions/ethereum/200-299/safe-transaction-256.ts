@@ -2,37 +2,37 @@ import { getAndCheckSpecificNetwork } from '@dolomite-exchange/modules-base/src/
 import { Network } from '@dolomite-exchange/modules-base/src/utils/no-deps-constants';
 import { getRealLatestBlockNumber } from '@dolomite-exchange/modules-base/test/utils';
 import { setupCoreProtocol } from '@dolomite-exchange/modules-base/test/utils/setup';
-import { TestPriceOracleForAdmin__factory } from '../../../../../../base/src/types';
-import { ModuleDeployments } from '../../../../utils';
 import { doDryRunAndCheckDeployment, DryRunOutput, EncodedTransaction } from '../../../../utils/dry-run-utils';
-import { encodeReportCard } from '../../../../utils/encoding/report-card-encoder-utils';
 import getScriptName from '../../../../utils/get-script-name';
+import { encodeReportCard } from '../../../../utils/encoding/report-card-encoder-utils';
+import { encodeSetBorrowCapWithMagic } from '../../../../utils/encoding/dolomite-margin-core-encoder-utils';
 
 /**
  * This script encodes the following transactions:
- * - Adjust caps for some assets
+ * - Adjust USD1 borrow cap
  */
-async function main(): Promise<DryRunOutput<Network.ArbitrumOne>> {
-  const network = await getAndCheckSpecificNetwork(Network.ArbitrumOne);
+async function main(): Promise<DryRunOutput<Network.Ethereum>> {
+  const network = await getAndCheckSpecificNetwork(Network.Ethereum);
   const core = await setupCoreProtocol({
     network,
-    blockNumber: await getRealLatestBlockNumber(true, network),
+    blockNumber: await getRealLatestBlockNumber(false, network),
   });
 
-  const testPriceOracle = TestPriceOracleForAdmin__factory.connect(
-    ModuleDeployments.TestPriceOracleForAdmin[network].address,
-    core.hhUser1,
+  await encodeReportCard(
+    core,
+    [
+      core.chainlinkPriceOracleV3,
+      core.redstonePriceOracleV3,
+      core.chroniclePriceOracleV3,
+      core.constantPriceOracle,
+      core.erc4626Oracle,
+      core.twapPriceOracleV3,
+    ],
   );
-  await encodeReportCard(core, [
-    testPriceOracle,
-    core.constantPriceOracle,
-    core.chroniclePriceOracleV3,
-    core.chainlinkPriceOracleV3,
-    core.gmxV2Ecosystem.live.priceOracle,
-    core.redstonePriceOracleV3,
-  ]);
 
-  const transactions: EncodedTransaction[] = [];
+  const transactions: EncodedTransaction[] = [
+    await encodeSetBorrowCapWithMagic(core, core.marketIds.usd1, 250_000_000),
+  ];
 
   return {
     core,
@@ -47,7 +47,8 @@ async function main(): Promise<DryRunOutput<Network.ArbitrumOne>> {
       },
     },
     scriptName: getScriptName(__filename),
-    invariants: async () => {},
+    invariants: async () => {
+    },
   };
 }
 

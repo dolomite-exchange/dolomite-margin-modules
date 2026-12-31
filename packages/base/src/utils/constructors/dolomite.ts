@@ -24,6 +24,7 @@ export enum LowerPercentage {
   _1 = '0.01',
   _2 = '0.02',
   _3 = '0.03',
+  _3_8 = '0.038',
   _3_9 = '0.039',
   _4 = '0.04',
   _5 = '0.05',
@@ -53,6 +54,7 @@ export enum LowerPercentage {
 }
 
 export enum UpperPercentage {
+  _20 = '0.20',
   _30 = '0.30',
   _40 = '0.40',
   _45 = '0.45',
@@ -189,6 +191,10 @@ export enum TargetLiquidationPenalty {
    * 5%
    */
   _5 = '0.050',
+  /**
+   * 5.5%
+   */
+  _5_5 = '0.055',
   /**
    * 6%
    */
