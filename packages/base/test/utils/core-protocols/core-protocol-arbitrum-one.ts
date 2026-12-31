@@ -1,9 +1,12 @@
 import { BigNumberish } from 'ethers';
 import {
+  CamelotV3PriceOracleWithModifiers,
   ChroniclePriceOracleV3,
   IChainlinkAutomationRegistry,
   IChainlinkPriceOracleV1,
-  IChainlinkPriceOracleV3, IChaosLabsPriceOracleV3,
+  IChainlinkPriceOracleV3,
+  IChaosLabsPriceOracleV3,
+  PancakeV3PriceOracleWithModifiers,
   RedstonePriceOracleV3,
 } from 'packages/oracles/src/types';
 import {
@@ -215,6 +218,7 @@ interface CoreProtocolParamsArbitrumOne {
   abraEcosystem: AbraEcosystem;
   arbEcosystem: ArbEcosystem;
   camelotEcosystem: CamelotEcosystem;
+  camelotTwapPriceOracleV3: CamelotV3PriceOracleWithModifiers;
   chainlinkAutomationRegistry: IChainlinkAutomationRegistry;
   chainlinkPriceOracleV1: IChainlinkPriceOracleV1;
   chainlinkPriceOracleV3: IChainlinkPriceOracleV3;
@@ -237,6 +241,7 @@ interface CoreProtocolParamsArbitrumOne {
   premiaEcosystem: PremiaEcosystem;
   redstonePriceOracleV3: RedstonePriceOracleV3;
   tokens: CoreProtocolTokensArbitrumOne;
+  twapPriceOracleV3: PancakeV3PriceOracleWithModifiers;
   umamiEcosystem: UmamiEcosystem;
 }
 
@@ -244,6 +249,7 @@ export class CoreProtocolArbitrumOne extends CoreProtocolAbstract<Network.Arbitr
   public readonly abraEcosystem: AbraEcosystem;
   public readonly arbEcosystem: ArbEcosystem;
   public readonly camelotEcosystem: CamelotEcosystem;
+  public readonly camelotTwapPriceOracleV3: CamelotV3PriceOracleWithModifiers;
   public readonly chainlinkAutomationRegistry: IChainlinkAutomationRegistry;
   public readonly chaosLabsPriceOracleV3: IChaosLabsPriceOracleV3;
   public readonly chroniclePriceOracleV3: ChroniclePriceOracleV3;
@@ -264,6 +270,7 @@ export class CoreProtocolArbitrumOne extends CoreProtocolAbstract<Network.Arbitr
   public readonly premiaEcosystem: PremiaEcosystem;
   public readonly redstonePriceOracleV3: RedstonePriceOracleV3;
   public override readonly tokens: CoreProtocolTokensArbitrumOne;
+  public readonly twapPriceOracleV3: PancakeV3PriceOracleWithModifiers;
   public readonly umamiEcosystem: UmamiEcosystem;
   public readonly network: Network.ArbitrumOne = Network.ArbitrumOne;
 
@@ -272,6 +279,7 @@ export class CoreProtocolArbitrumOne extends CoreProtocolAbstract<Network.Arbitr
     this.abraEcosystem = arbParams.abraEcosystem;
     this.arbEcosystem = arbParams.arbEcosystem;
     this.camelotEcosystem = arbParams.camelotEcosystem;
+    this.camelotTwapPriceOracleV3 = arbParams.camelotTwapPriceOracleV3;
     this.chainlinkAutomationRegistry = arbParams.chainlinkAutomationRegistry;
     this.chaosLabsPriceOracleV3 = arbParams.chaosLabsPriceOracleV3;
     this.chroniclePriceOracleV3 = arbParams.chroniclePriceOracleV3;
@@ -292,6 +300,7 @@ export class CoreProtocolArbitrumOne extends CoreProtocolAbstract<Network.Arbitr
     this.premiaEcosystem = arbParams.premiaEcosystem;
     this.redstonePriceOracleV3 = arbParams.redstonePriceOracleV3;
     this.tokens = arbParams.tokens;
+    this.twapPriceOracleV3 = arbParams.twapPriceOracleV3;
     this.umamiEcosystem = arbParams.umamiEcosystem;
   }
 }

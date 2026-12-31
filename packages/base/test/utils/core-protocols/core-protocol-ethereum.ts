@@ -1,6 +1,7 @@
 import {
   ChroniclePriceOracleV3,
-  ERC4626PriceOracle, PancakeV3PriceOracleWithModifiers,
+  ERC4626PriceOracle,
+  PancakeV3PriceOracleWithModifiers,
   RedstonePriceOracleV3,
 } from '@dolomite-exchange/modules-oracles/src/types';
 import { BigNumberish } from 'ethers';

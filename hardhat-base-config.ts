@@ -35,10 +35,6 @@ const bnbchainWeb3Url = process.env.BNBCHAIN_WEB3_PROVIDER_URL;
 if (!bnbchainWeb3Url) {
   throw new Error('No BNBCHAIN_WEB3_PROVIDER_URL provided!');
 }
-const botanixWeb3Url = process.env.BOTANIX_WEB3_PROVIDER_URL;
-if (!botanixWeb3Url) {
-  throw new Error('No BOTANIX_WEB3_PROVIDER_URL provided!');
-}
 const ethereumWeb3Url = process.env.ETHEREUM_WEB3_PROVIDER_URL;
 if (!ethereumWeb3Url) {
   throw new Error('No ETHEREUM_WEB3_PROVIDER_URL provided!');
@@ -50,10 +46,6 @@ if (!inkWeb3Url) {
 const mantleWeb3Url = process.env.MANTLE_WEB3_PROVIDER_URL;
 if (!mantleWeb3Url) {
   throw new Error('No MANTLE_WEB3_PROVIDER_URL provided!');
-}
-const polygonZkEvmWeb3Url = process.env.POLYGON_ZKEVM_WEB3_PROVIDER_URL;
-if (!polygonZkEvmWeb3Url) {
-  throw new Error('No POLYGON_ZKEVM_WEB3_PROVIDER_URL provided!');
 }
 const sepoliaWeb3Url = process.env.SEPOLIA_WEB3_PROVIDER_URL;
 if (!sepoliaWeb3Url) {
@@ -81,10 +73,6 @@ const berascanApiKey = process.env.BERASCAN_API_KEY;
 if (!berascanApiKey) {
   throw new Error('No BERASCAN_API_KEY provided!');
 }
-const botanixApiKey = process.env.BOTANIX_API_KEY;
-if (!botanixApiKey) {
-  throw new Error('No BOTANIX_API_KEY provided!');
-}
 const etherscanApiKey = process.env.ETHERSCAN_API_KEY;
 if (!etherscanApiKey) {
   throw new Error('No ETHERSCAN_API_KEY provided!');
@@ -96,10 +84,6 @@ if (!inkscanApiKey) {
 const mantlescanApiKey = process.env.MANTLESCAN_API_KEY;
 if (!mantlescanApiKey) {
   throw new Error('No MANTLESCAN_API_KEY provided!');
-}
-const polygonscanApiKey = process.env.POLYGONSCAN_API_KEY;
-if (!polygonscanApiKey) {
-  throw new Error('No POLYGONSCAN_API_KEY provided!');
 }
 const superscanApiKey = process.env.SUPERSCAN_API_KEY;
 if (!superscanApiKey) {

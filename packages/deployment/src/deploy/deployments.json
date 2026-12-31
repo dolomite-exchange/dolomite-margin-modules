@@ -1413,6 +1413,13 @@
       "isVerified": true
     }
   },
+  "CamelotTWAPPriceOracleV3WithModifiersV1": {
+    "42161": {
+      "address": "0xC4c02aE8f9DF63A7E47D564a8a246018A61C2B90",
+      "transaction": "0xd0233936d404372f94b279f5540b31d180cd7f56468223cae60af87ed01af1bb",
+      "isVerified": true
+    }
+  },
   "ChainlinkPriceOracleV1": {
     "1101": {
       "address": "0xcE29B273fdd21cef1cE4dfd104dD608941D781a0",
@@ -12774,6 +12781,11 @@
     "1": {
       "address": "0x9A398c700307C78f0806761FB5b31eB010De61a0",
       "transaction": "0xf3d64b335056ba66761ec0abc0331206c5d61517a4a3ef798e946cef05dabcee",
+      "isVerified": true
+    },
+    "42161": {
+      "address": "0x9A398c700307C78f0806761FB5b31eB010De61a0",
+      "transaction": "0xf786d60a73b337148dcb9e206f0ae806a6a00c4c53ca33550f424ef5e6edfef6",
       "isVerified": true
     }
   },
