@@ -84,12 +84,14 @@ abstract contract StewardsLedger is IStewardsLedger {
         emit MerchantConfigured(_merchantId, _verifiedWeeklyRevenue, _maxSpecifiedPercentage, _factorForNewSwipes, _enabled);
     }
 
-    function _placeHold(uint256 _merchantId, uint64 _holdAmount) internal {
+    function _placeHold(uint256 _merchantId, bytes32 _authId, uint64 _holdAmount) internal {
         merchants[_merchantId].existingHolds += _holdAmount;
+        emit HoldPlaced(_merchantId, _authId, _holdAmount);
     }
 
-    function _releaseHold(uint256 _merchantId, uint64 _holdAmount) internal {
+    function _releaseHold(uint256 _merchantId, bytes32 _authId, uint64 _holdAmount) internal {
         merchants[_merchantId].existingHolds -= _holdAmount;
+        emit HoldReleased(_merchantId, _authId, _holdAmount);
     }
 
     function _openMCA(uint256 _merchantId, uint64 _amount) internal {

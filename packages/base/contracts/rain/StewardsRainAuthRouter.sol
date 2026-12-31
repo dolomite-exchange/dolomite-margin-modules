@@ -153,7 +153,7 @@ contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuth
             return _declineAuth(_authId, _merchantId, _amount, _authHash, paramsHash, DeclineReason.INSUFFICIENT_BALANCE);
         }
 
-        _placeHold(_merchantId, _amount);
+        _placeHold(_merchantId, _authId, _amount);
         authRecords[_authId] = AuthRecord({
             status: AuthStatus.APPROVED,
             reason: DeclineReason.NONE,
@@ -198,7 +198,7 @@ contract StewardsRainAuthRouter is RouterBase, StewardsLedger, IStewardsRainAuth
                 "Invalid auth information"
             );
 
-            _releaseHold(_merchantId, auth.amount);
+            _releaseHold(_merchantId, _authId, auth.amount);
             auth.status = AuthStatus.SETTLED;
         } else {
             revert("Auth is already settled");

@@ -105,19 +105,25 @@ contract StewardsLedgerTest is Test {
     // ===============       holds               =============
     // =========================================================
 
-    function test_placeHold(uint64 _amount) public {
-        ledger.placeHold(MERCHANT_ID, _amount);
+    function test_placeHold(bytes32 _authId, uint64 _amount) public {
+        vm.expectEmit(true, false, false, true, address(ledger));
+        emit IStewardsLedger.HoldPlaced(MERCHANT_ID, _authId, _amount);
+        ledger.placeHold(MERCHANT_ID, _authId, _amount);
         assertEq(ledger.getMerchant(MERCHANT_ID).existingHolds, _amount);
 
-        ledger.placeHold(MERCHANT_ID, type(uint64).max - _amount);
+        vm.expectEmit(true, false, false, true, address(ledger));
+        emit IStewardsLedger.HoldPlaced(MERCHANT_ID, _authId, type(uint64).max - _amount);
+        ledger.placeHold(MERCHANT_ID, _authId, type(uint64).max - _amount);
         assertEq(ledger.getMerchant(MERCHANT_ID).existingHolds, type(uint64).max);
     }
 
-    function test_releaseHold(uint64 _hold, uint64 _release) public {
+    function test_releaseHold(bytes32 _authId, uint64 _hold, uint64 _release) public {
         _release = uint64(bound(_release, 0, _hold));
-        ledger.placeHold(MERCHANT_ID, _hold);
+        ledger.placeHold(MERCHANT_ID, _authId, _hold);
 
-        ledger.releaseHold(MERCHANT_ID, _release);
+        vm.expectEmit(true, false, false, true, address(ledger));
+        emit IStewardsLedger.HoldReleased(MERCHANT_ID, _authId, _release);
+        ledger.releaseHold(MERCHANT_ID, _authId, _release);
         assertEq(ledger.getMerchant(MERCHANT_ID).existingHolds, _hold - _release);
     }
 
@@ -148,7 +154,33 @@ contract StewardsLedgerTest is Test {
     }
 
     function test_openMCA_worksNormallyForSecondSwipe(uint32 amount1, uint32 amount2) public {
-        // @todo
+        uint256 creditLimit = ledger.calculateCreditLimit(MERCHANT_ID);
+        amount1 = uint32(bound(amount1, 1, creditLimit - 1));
+        amount2 = uint32(bound(amount2, 1, creditLimit - amount1));
+        uint48 swipePercentage1 = uint48(
+            uint256(amount1) * FACTOR_FOR_NEW_SWIPES / (VERIFIED_WEEKLY_REVENUE * 52)
+        );
+        uint48 swipePercentage2 = uint48(
+            uint256(amount2) * FACTOR_FOR_NEW_SWIPES / (VERIFIED_WEEKLY_REVENUE * 52)
+        );
+        ledger.openMCA(MERCHANT_ID, amount1);
+
+        vm.expectEmit(true, false, false, true, address(ledger));
+        emit IStewardsLedger.MCAOpened(MERCHANT_ID, 1, amount2, FACTOR_FOR_NEW_SWIPES, swipePercentage2);
+        ledger.openMCA(MERCHANT_ID, amount2);
+
+        IStewardsLedger.Merchant memory merchant = ledger.getMerchant(MERCHANT_ID);
+        assertEq(merchant.outstandingPrincipal, uint256(amount1) + amount2, "outstandingPrincipal");
+        assertEq(merchant.currentTotalSwipePercentage, swipePercentage1 + swipePercentage2, "currentTotalSwipePercentage");
+        assertEq(merchant.swipesCounter, 2, "swipesCounter");
+        assertEq(merchant.existingHolds, 0, "existingHolds");
+        assertEq(merchant.totalRepaidAmount, 0, "totalRepaidAmount");
+        assertEq(merchant.totalPrincipalRepaid, 0, "totalPrincipalRepaid");
+
+        uint256 swipe1 = PackedSwipes.packSwipe(0, amount1, amount1, FACTOR_FOR_NEW_SWIPES, swipePercentage1);
+        uint256 swipe2 = PackedSwipes.packSwipe(1, amount2, amount2, FACTOR_FOR_NEW_SWIPES, swipePercentage2);
+        bytes32 firstHash = keccak256(abi.encode(bytes32(0), swipe1));
+        assertEq(merchant.openSwipesHash, keccak256(abi.encode(firstHash, swipe2)), "openSwipesHash");
     }
 
     function test_openMCA_worksNormallyOneDollar() public {
@@ -247,23 +279,204 @@ contract StewardsLedgerTest is Test {
     }
 
     function test_executeMerchantRepayment_worksNormally_twoSwipesNormalRepayment() public {
-        // @todo
+        // The $520 and $1,040 advances repay $14 and $28 per week, respectively.
+        ledger.openMCA(MERCHANT_ID, 52_000);
+        ledger.openMCA(MERCHANT_ID, 104_000);
+        assertEq(ledger.getExpectedRepaymentAmount(MERCHANT_ID), 4_200, "expectedRepaymentAmount");
+
+        uint256[] memory swipes = new uint256[](2);
+        swipes[0] = PackedSwipes.packSwipe(0, 52_000, 52_000, FACTOR_FOR_NEW_SWIPES, 2_800_000_000);
+        swipes[1] = PackedSwipes.packSwipe(1, 104_000, 104_000, FACTOR_FOR_NEW_SWIPES, 5_600_000_000);
+
+        vm.expectEmit(true, false, false, true, address(ledger));
+        emit IStewardsLedger.MerchantRepaid(MERCHANT_ID, 4_200, 3_000, 1_200, 153_000);
+        uint256[] memory updatedSwipes = ledger.repay(IStewardsLedger.MerchantRepaymentInfo({
+            merchantId: MERCHANT_ID,
+            swipes: swipes,
+            repayAmount: 4_200,
+            isClosureWithWriteoff: false
+        }));
+
+        uint256 expectedSwipe1 = PackedSwipes.packSwipe(0, 52_000, 51_000, FACTOR_FOR_NEW_SWIPES, 2_800_000_000);
+        uint256 expectedSwipe2 = PackedSwipes.packSwipe(1, 104_000, 102_000, FACTOR_FOR_NEW_SWIPES, 5_600_000_000);
+        assertEq(updatedSwipes.length, 2, "swipes.length");
+        assertEq(updatedSwipes[0], expectedSwipe1, "updatedSwipe1");
+        assertEq(updatedSwipes[1], expectedSwipe2, "updatedSwipe2");
+        assertEq(_calculateOutstanding(updatedSwipes), 214_200, "outstandingRepayment");
+
+        IStewardsLedger.Merchant memory merchant = ledger.getMerchant(MERCHANT_ID);
+        assertEq(merchant.outstandingPrincipal, 153_000, "outstandingPrincipal");
+        assertEq(merchant.totalRepaidAmount, 4_200, "totalRepaidAmount");
+        assertEq(merchant.totalPrincipalRepaid, 3_000, "totalPrincipalRepaid");
+        assertEq(merchant.currentTotalSwipePercentage, 8_400_000_000, "currentTotalSwipePercentage");
+        bytes32 firstHash = keccak256(abi.encode(bytes32(0), expectedSwipe1));
+        assertEq(merchant.openSwipesHash, keccak256(abi.encode(firstHash, expectedSwipe2)), "openSwipesHash");
+        assertEq(merchant.swipesCounter, 2, "swipesCounter");
+        assertEq(merchant.existingHolds, 0, "existingHolds");
     }
 
     function test_executeMerchantRepayment_worksNormally_twoSwipesFullRepayment() public {
-        // @todo
+        ledger.openMCA(MERCHANT_ID, 52_000);
+        ledger.openMCA(MERCHANT_ID, 104_000);
+
+        uint256[] memory swipes = new uint256[](2);
+        swipes[0] = PackedSwipes.packSwipe(0, 52_000, 52_000, FACTOR_FOR_NEW_SWIPES, 2_800_000_000);
+        swipes[1] = PackedSwipes.packSwipe(1, 104_000, 104_000, FACTOR_FOR_NEW_SWIPES, 5_600_000_000);
+        uint256 repayAmount = _calculateOutstanding(swipes);
+        assertEq(repayAmount, 218_400, "outstandingRepayment");
+
+        vm.expectEmit(true, false, false, true, address(ledger));
+        emit IStewardsLedger.MCAClosed(MERCHANT_ID, 0);
+        vm.expectEmit(true, false, false, true, address(ledger));
+        emit IStewardsLedger.MCAClosed(MERCHANT_ID, 1);
+        vm.expectEmit(true, false, false, true, address(ledger));
+        emit IStewardsLedger.MerchantRepaid(MERCHANT_ID, repayAmount, 156_000, 62_400, 0);
+        uint256[] memory updatedSwipes = ledger.repay(IStewardsLedger.MerchantRepaymentInfo({
+            merchantId: MERCHANT_ID,
+            swipes: swipes,
+            repayAmount: repayAmount,
+            isClosureWithWriteoff: false
+        }));
+
+        assertEq(updatedSwipes.length, 2, "swipes.length");
+        assertEq(
+            updatedSwipes[0],
+            PackedSwipes.packSwipe(0, 52_000, 0, FACTOR_FOR_NEW_SWIPES, 2_800_000_000),
+            "updatedSwipe1"
+        );
+        assertEq(
+            updatedSwipes[1],
+            PackedSwipes.packSwipe(1, 104_000, 0, FACTOR_FOR_NEW_SWIPES, 5_600_000_000),
+            "updatedSwipe2"
+        );
+        assertEq(_calculateOutstanding(updatedSwipes), 0, "outstandingRepayment");
+
+        IStewardsLedger.Merchant memory merchant = ledger.getMerchant(MERCHANT_ID);
+        assertEq(merchant.outstandingPrincipal, 0, "outstandingPrincipal");
+        assertEq(merchant.totalRepaidAmount, repayAmount, "totalRepaidAmount");
+        assertEq(merchant.totalPrincipalRepaid, 156_000, "totalPrincipalRepaid");
+        assertEq(merchant.currentTotalSwipePercentage, 0, "currentTotalSwipePercentage");
+        assertEq(merchant.openSwipesHash, bytes32(0), "openSwipesHash");
+        assertEq(merchant.swipesCounter, 2, "swipesCounter");
+        assertEq(merchant.existingHolds, 0, "existingHolds");
+        assertEq(ledger.getExpectedRepaymentAmount(MERCHANT_ID), 0, "expectedRepaymentAmount");
     }
 
     function test_executeMerchantRepayment_worksNormallyWithOneSwipeAndWriteoff() public {
-        // @todo
+        ledger.openMCA(MERCHANT_ID, 52_000);
+        uint256[] memory swipes = new uint256[](1);
+        swipes[0] = PackedSwipes.packSwipe(0, 52_000, 52_000, FACTOR_FOR_NEW_SWIPES, 2_800_000_000);
+
+        // Repay $10 principal and $4 factor, then write off the remaining $510 principal.
+        vm.expectEmit(true, false, false, true, address(ledger));
+        emit IStewardsLedger.MCAWriteoff(MERCHANT_ID, 51_000);
+        uint256[] memory updatedSwipes = ledger.repay(IStewardsLedger.MerchantRepaymentInfo({
+            merchantId: MERCHANT_ID,
+            swipes: swipes,
+            repayAmount: 1_400,
+            isClosureWithWriteoff: true
+        }));
+
+        assertEq(updatedSwipes.length, 1, "swipes.length");
+        assertEq(
+            updatedSwipes[0],
+            PackedSwipes.packSwipe(0, 52_000, 51_000, FACTOR_FOR_NEW_SWIPES, 2_800_000_000),
+            "updatedSwipe"
+        );
+
+        IStewardsLedger.Merchant memory merchant = ledger.getMerchant(MERCHANT_ID);
+        assertEq(merchant.outstandingPrincipal, 0, "outstandingPrincipal");
+        assertEq(merchant.totalRepaidAmount, 1_400, "totalRepaidAmount");
+        assertEq(merchant.totalPrincipalRepaid, 1_000, "totalPrincipalRepaid");
+        assertEq(merchant.currentTotalSwipePercentage, 0, "currentTotalSwipePercentage");
+        assertEq(merchant.openSwipesHash, bytes32(0), "openSwipesHash");
+        assertEq(merchant.swipesCounter, 1, "swipesCounter");
+        assertEq(merchant.existingHolds, 0, "existingHolds");
+        assertEq(ledger.getExpectedRepaymentAmount(MERCHANT_ID), 0, "expectedRepaymentAmount");
     }
 
     function test_executeMerchantRepayment_failsWithInvalidSwipesArray() public {
-        // @todo
+        ledger.openMCA(MERCHANT_ID, 52_000);
+        ledger.openMCA(MERCHANT_ID, 104_000);
+        IStewardsLedger.Merchant memory merchantBefore = ledger.getMerchant(MERCHANT_ID);
+
+        // Both swipes are valid individually, but reversing their order invalidates the hash.
+        uint256[] memory swipes = new uint256[](2);
+        swipes[0] = PackedSwipes.packSwipe(1, 104_000, 104_000, FACTOR_FOR_NEW_SWIPES, 5_600_000_000);
+        swipes[1] = PackedSwipes.packSwipe(0, 52_000, 52_000, FACTOR_FOR_NEW_SWIPES, 2_800_000_000);
+
+        vm.expectRevert(bytes("StewardsLedger: Invalid open swipes"));
+        ledger.repay(IStewardsLedger.MerchantRepaymentInfo({
+            merchantId: MERCHANT_ID,
+            swipes: swipes,
+            repayAmount: 4_200,
+            isClosureWithWriteoff: false
+        }));
+        assertEq(abi.encode(ledger.getMerchant(MERCHANT_ID)), abi.encode(merchantBefore), "merchantUnchanged");
     }
 
     function test_executeMerchantRepayment_failsWithRepayAmountNotEqualPrincipalPlusFactor() public {
-        // @todo
+        ledger.openMCA(MERCHANT_ID, 52_000);
+        IStewardsLedger.Merchant memory merchantBefore = ledger.getMerchant(MERCHANT_ID);
+        uint256[] memory swipes = new uint256[](1);
+        swipes[0] = PackedSwipes.packSwipe(0, 52_000, 52_000, FACTOR_FOR_NEW_SWIPES, 2_800_000_000);
+        uint256 repayAmount = _calculateOutstanding(swipes) + 1;
+
+        // The extra cent cannot be allocated to principal or factor after the swipe is fully repaid.
+        vm.expectRevert(bytes("StewardsLedger: Invalid repayAmount"));
+        ledger.repay(IStewardsLedger.MerchantRepaymentInfo({
+            merchantId: MERCHANT_ID,
+            swipes: swipes,
+            repayAmount: repayAmount,
+            isClosureWithWriteoff: false
+        }));
+        assertEq(abi.encode(ledger.getMerchant(MERCHANT_ID)), abi.encode(merchantBefore), "merchantUnchanged");
+    }
+
+    // =========================================================
+    // ============       view functions               =========
+    // =========================================================
+
+    function test_getExpectedRepaymentAmount() public {
+        assertEq(ledger.getExpectedRepaymentAmount(MERCHANT_ID), 0, "noSwipes");
+
+        ledger.openMCA(MERCHANT_ID, 52_000);
+        assertEq(ledger.getExpectedRepaymentAmount(MERCHANT_ID), 1_400, "belowMaxPercentage");
+
+        // Cap repayments at 0.1% of the $5,000 weekly revenue, or $5.
+        ledger.configureMerchant(
+            MERCHANT_ID,
+            VERIFIED_WEEKLY_REVENUE,
+            1_000_000_000,
+            FACTOR_FOR_NEW_SWIPES,
+            true
+        );
+        assertEq(ledger.getExpectedRepaymentAmount(MERCHANT_ID), 500, "cappedAtMaxPercentage");
+    }
+
+    function test_calculateCreditLimit() public {
+        // $5,000 weekly revenue * 5% * 52 weeks / 1.4, rounded down to cents.
+        assertEq(ledger.calculateCreditLimit(MERCHANT_ID), 928_571, "initialCreditLimit");
+
+        ledger.configureMerchant(MERCHANT_ID, 750_000, 100_000_000_000, 1_200_000_000_000, true);
+        // $7,500 weekly revenue * 10% * 52 weeks / 1.2 = $32,500.
+        assertEq(ledger.calculateCreditLimit(MERCHANT_ID), 3_250_000, "updatedCreditLimit");
+    }
+
+    function test_calculateAvailableSpend() public {
+        assertEq(ledger.calculateAvailableSpend(MERCHANT_ID), 928_571, "unusedCreditLimit");
+
+        ledger.openMCA(MERCHANT_ID, 52_000);
+        assertEq(ledger.calculateAvailableSpend(MERCHANT_ID), 876_571, "afterSwipe");
+
+        ledger.placeHold(MERCHANT_ID, bytes32(0), 10_000);
+        assertEq(ledger.calculateAvailableSpend(MERCHANT_ID), 866_571, "afterHold");
+
+        ledger.placeHold(MERCHANT_ID, bytes32(0), 866_571);
+        assertEq(ledger.calculateAvailableSpend(MERCHANT_ID), 0, "atCreditLimit");
+
+        ledger.placeHold(MERCHANT_ID, bytes32(0), 1);
+        assertEq(ledger.calculateAvailableSpend(MERCHANT_ID), 0, "aboveCreditLimit");
     }
 
     // =========================================================

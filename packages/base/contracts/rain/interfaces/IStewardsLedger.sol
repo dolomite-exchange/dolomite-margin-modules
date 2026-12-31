@@ -65,6 +65,18 @@ interface IStewardsLedger {
     // ======================== Events ========================
     // ========================================================
 
+    event HoldPlaced(
+        uint256 indexed merchantId,
+        bytes32 authId,
+        uint64 amount
+    );
+
+    event HoldReleased(
+        uint256 indexed merchantId,
+        bytes32 authId,
+        uint64 amount
+    );
+
     event MCAOpened(
         uint256 indexed merchantId,
         uint24 swipeId,

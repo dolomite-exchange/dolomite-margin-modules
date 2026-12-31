@@ -24,12 +24,12 @@ contract MockStewardsLedger is StewardsLedger {
         );
     }
 
-    function placeHold(uint256 _merchantId, uint64 _amount) external {
-        _placeHold(_merchantId, _amount);
+    function placeHold(uint256 _merchantId, bytes32 _authId, uint64 _amount) external {
+        _placeHold(_merchantId, _authId, _amount);
     }
 
-    function releaseHold(uint256 _merchantId, uint64 _amount) external {
-        _releaseHold(_merchantId, _amount);
+    function releaseHold(uint256 _merchantId, bytes32 _authId, uint64 _amount) external {
+        _releaseHold(_merchantId, _authId, _amount);
     }
 
     function openMCA(uint256 _merchantId, uint64 _amount) external {
