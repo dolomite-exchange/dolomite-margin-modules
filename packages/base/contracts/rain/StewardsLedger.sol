@@ -97,13 +97,13 @@ abstract contract StewardsLedger is IStewardsLedger {
     function _openMCA(uint256 _merchantId, uint64 _amount) internal {
         Merchant storage merchant = merchants[_merchantId];
 
-        uint48 factorRate = merchant.factorForNewSwipes;
         Require.that(
             _amount != 0,
             _FILE,
             "Invalid MCA amount"
         );
 
+        uint48 factorRate = merchant.factorForNewSwipes;
         uint24 swipeId = merchant.swipesCounter++;
         uint48 swipePercentage = SafeCast.toUint48(
             _calculateSwipePercentage(_amount, factorRate, merchant.verifiedWeeklyRevenue)
@@ -165,7 +165,7 @@ abstract contract StewardsLedger is IStewardsLedger {
         }
 
         // update merchant
-        merchant.outstandingPrincipal -= uint64(totalPrincipalRepaid); // @todo safecast
+        merchant.outstandingPrincipal -= SafeCast.toUint64(totalPrincipalRepaid);
         merchant.totalRepaidAmount += _info.repayAmount;
         merchant.totalPrincipalRepaid += totalPrincipalRepaid;
 

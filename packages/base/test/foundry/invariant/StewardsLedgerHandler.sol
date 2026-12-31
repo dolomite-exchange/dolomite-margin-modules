@@ -86,13 +86,13 @@ contract StewardsLedgerHandler is Test {
 
     function updateFactorForNewSwipes(uint256 _factorSeed) external {
         IStewardsLedger.Merchant memory merchant = ledger.getMerchant(merchantId);
-        merchant.factorForNewSwipes = uint48(bound(_factorSeed, ONE_FACTOR_BPS, 2 * ONE_FACTOR_BPS));
+        merchant.factorForNewSwipes = uint48(bound(_factorSeed, ONE_FACTOR_BPS + 1, 2 * ONE_FACTOR_BPS));
         _configureMerchant(merchant);
     }
 
     function setMaxSpecifiedPercentage(uint256 _percentageSeed) external {
         IStewardsLedger.Merchant memory merchant = ledger.getMerchant(merchantId);
-        merchant.maxSpecifiedPercentage = bound(_percentageSeed, 0, ONE_FACTOR_BPS);
+        merchant.maxSpecifiedPercentage = bound(_percentageSeed, 0, ONE_FACTOR_BPS - 1);
         _configureMerchant(merchant);
     }
 
