@@ -4,7 +4,9 @@ import {
   ChroniclePriceOracleV3,
   IChainlinkAutomationRegistry,
   IChainlinkPriceOracleV1,
-  IChainlinkPriceOracleV3, IChaosLabsPriceOracleV3,
+  IChainlinkPriceOracleV3,
+  IChaosLabsPriceOracleV3,
+  PancakeV3PriceOracleWithModifiers,
   RedstonePriceOracleV3,
 } from 'packages/oracles/src/types';
 import {
@@ -239,6 +241,7 @@ interface CoreProtocolParamsArbitrumOne {
   premiaEcosystem: PremiaEcosystem;
   redstonePriceOracleV3: RedstonePriceOracleV3;
   tokens: CoreProtocolTokensArbitrumOne;
+  twapPriceOracleV3: PancakeV3PriceOracleWithModifiers;
   umamiEcosystem: UmamiEcosystem;
 }
 
@@ -267,6 +270,7 @@ export class CoreProtocolArbitrumOne extends CoreProtocolAbstract<Network.Arbitr
   public readonly premiaEcosystem: PremiaEcosystem;
   public readonly redstonePriceOracleV3: RedstonePriceOracleV3;
   public override readonly tokens: CoreProtocolTokensArbitrumOne;
+  public readonly twapPriceOracleV3: PancakeV3PriceOracleWithModifiers;
   public readonly umamiEcosystem: UmamiEcosystem;
   public readonly network: Network.ArbitrumOne = Network.ArbitrumOne;
 
@@ -296,6 +300,7 @@ export class CoreProtocolArbitrumOne extends CoreProtocolAbstract<Network.Arbitr
     this.premiaEcosystem = arbParams.premiaEcosystem;
     this.redstonePriceOracleV3 = arbParams.redstonePriceOracleV3;
     this.tokens = arbParams.tokens;
+    this.twapPriceOracleV3 = arbParams.twapPriceOracleV3;
     this.umamiEcosystem = arbParams.umamiEcosystem;
   }
 }

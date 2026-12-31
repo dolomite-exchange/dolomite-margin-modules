@@ -1240,6 +1240,14 @@ export async function setupCoreProtocol<T extends DolomiteNetwork>(
       ),
       hhUser1,
     );
+    const twapPriceOracle = PancakeV3PriceOracleWithModifiers__factory.connect(
+      getMaxDeploymentVersionAddressByDeploymentKey(
+        'UniswapTWAPPriceOracleV3WithModifiers',
+        Network.Ethereum,
+        ADDRESS_ZERO,
+      ),
+      hhUser1,
+    );
     return new CoreProtocolArbitrumOne(coreProtocolParams as CoreProtocolParams<Network.ArbitrumOne>, {
       chainlinkPriceOracleV1,
       chainlinkPriceOracleV3,
@@ -1508,6 +1516,7 @@ export async function setupCoreProtocol<T extends DolomiteNetwork>(
           IERC20__factory.connect(W_USDM_MAP[typedConfig.network].address, hhUser1),
         ],
       },
+      twapPriceOracleV3: twapPriceOracle,
     }) as any;
   }
   if (config.network === Network.Base) {
@@ -1813,10 +1822,7 @@ export async function setupCoreProtocol<T extends DolomiteNetwork>(
           IERC20__factory.connect(USDT_MAP[typedConfig.network].address, hhUser1),
         ],
       },
-      twapPriceOracleV3: PancakeV3PriceOracleWithModifiers__factory.connect(
-        ModuleDeployments.UniswapTWAPPriceOracleV3WithModifiersV1[typedConfig.network].address,
-        hhUser1,
-      ),
+      twapPriceOracleV3: twapPriceOracle,
     }) as any;
   }
   if (config.network === Network.Mantle) {

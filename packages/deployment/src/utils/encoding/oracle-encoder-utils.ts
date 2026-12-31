@@ -1,6 +1,7 @@
 import { BigNumber, BigNumberish } from 'ethers';
 import { network } from 'hardhat';
 import {
+  CoreProtocolWithCamelotTwapV3,
   CoreProtocolWithChainlinkOld,
   CoreProtocolWithChainlinkV3,
   CoreProtocolWithChainsightV3,
@@ -14,7 +15,8 @@ import {
   IAlgebraV3Pool,
   IChainlinkAggregator__factory,
   IChronicleScribe__factory,
-  OracleAggregatorV2, OracleAggregatorV2__factory,
+  OracleAggregatorV2,
+  OracleAggregatorV2__factory,
   TWAPPriceOracleV2,
 } from 'packages/oracles/src/types';
 import {
@@ -496,7 +498,7 @@ export async function encodeInsertTwapOracle<T extends DolomiteNetwork>(
 }
 
 export async function encodeInsertCamelotTwapV3Oracle<T extends DolomiteNetwork>(
-  core: CoreProtocolWithTwapV3<T>,
+  core: CoreProtocolWithCamelotTwapV3<T>,
   token: IERC20,
   tokenInfo: {
     tokenPool: IAlgebraV3Pool;

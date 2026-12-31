@@ -97,6 +97,15 @@ export type CoreProtocolWithTwapV3<T extends DolomiteNetwork> = Extract<
     config: CoreProtocolConfig<T>;
     dolomiteMargin: DolomiteMargin<T>;
     twapPriceOracleV3: PancakeV3PriceOracleWithModifiers;
+    oracleAggregatorV2: OracleAggregatorV2;
+  }
+>;
+
+export type CoreProtocolWithCamelotTwapV3<T extends DolomiteNetwork> = Extract<
+  CoreProtocolType<T>,
+  {
+    config: CoreProtocolConfig<T>;
+    dolomiteMargin: DolomiteMargin<T>;
     camelotTwapPriceOracleV3: CamelotV3PriceOracleWithModifiers;
     oracleAggregatorV2: OracleAggregatorV2;
   }

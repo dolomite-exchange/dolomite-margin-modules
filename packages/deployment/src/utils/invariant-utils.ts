@@ -35,7 +35,7 @@ export async function printPriceForVisualCheck<T extends DolomiteNetwork>(core: 
   }));
   console.log(`\tPrice for ${symbol}:`, `$${formatUnits(price.value, 36 - decimals)}`);
   console.log('\t');
-  console.log(`Oracles for ${symbol}: `, JSON.stringify(oraclesPretty, null, 4));
+  console.log(`\tOracles for ${symbol}: `, JSON.stringify(oraclesPretty, null, 4));
 }
 
 export async function printRiskDataVisualCheck<T extends DolomiteNetwork>(
