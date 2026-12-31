@@ -59,8 +59,8 @@ contract StewardsLedgerSingleMerchantInvariants is Test {
     function invariant_totalRepaidDoesNotExceedOriginalRepaymentLimit() public view {
         assertLe(
             ledger.getMerchant(MERCHANT_ID).totalRepaidAmount,
-            handler.totalPrincipalAndFactorOutstanding(),
-            "Total repaid must not exceed the original swipe repayment limit"
+            handler.allOpenedPrincipal() + handler.allOpenedFactor(),
+            "Total repaid must not exceed the original swipe calculations"
         );
     }
 
@@ -76,6 +76,8 @@ contract StewardsLedgerSingleMerchantInvariants is Test {
         assertEq(merchant.existingHolds, 0, "Existing holds must be cleared");
         assertEq(merchant.currentTotalSwipePercentage, 0, "Swipe percentage must be cleared");
         assertEq(merchant.openSwipesHash, bytes32(0), "Open swipes hash must be cleared");
+
         invariant_totalRepaidDoesNotExceedOriginalRepaymentLimit();
+        assertEq(merchant.totalPrincipalRepaid, handler.allOpenedPrincipal(), "All principal must be repaid");
     }
 }

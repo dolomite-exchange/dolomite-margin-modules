@@ -29,7 +29,8 @@ contract StewardsLedgerHandler is Test {
     uint256 public immutable merchantId;
     uint256 public immutable ONE_FACTOR_BPS;
 
-    uint256 public totalPrincipalAndFactorOutstanding;
+    uint256 public allOpenedPrincipal;
+    uint256 public allOpenedFactor;
     uint256[] private _swipes;
 
     constructor(MockStewardsLedger _ledger, uint256 _merchantId) {
@@ -53,7 +54,8 @@ contract StewardsLedgerHandler is Test {
 
         ledger.openMCA(merchantId, amount);
         _appendSwipe(merchant, amount);
-        totalPrincipalAndFactorOutstanding += uint256(amount) * merchant.factorForNewSwipes / ONE_FACTOR_BPS;
+        allOpenedPrincipal += uint256(amount);
+        allOpenedFactor += (uint256(amount) * merchant.factorForNewSwipes / ONE_FACTOR_BPS) - uint256(amount);
     }
 
     function repayRandomAmount(uint256 _amountSeed) external {

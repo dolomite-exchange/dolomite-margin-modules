@@ -65,6 +65,17 @@ abstract contract StewardsLedger is IStewardsLedger {
     ) internal {
         Merchant storage merchant = merchants[_merchantId];
 
+        Require.that(
+            _factorForNewSwipes > ONE_FACTOR_BPS,
+            _FILE,
+            "Invalid factor"
+        );
+        Require.that(
+            _maxSpecifiedPercentage < ONE_FACTOR_BPS,
+            _FILE,
+            "Invalid max percentage"
+        );
+
         merchant.verifiedWeeklyRevenue = _verifiedWeeklyRevenue;
         merchant.maxSpecifiedPercentage = _maxSpecifiedPercentage;
         merchant.factorForNewSwipes = _factorForNewSwipes;
@@ -85,11 +96,6 @@ abstract contract StewardsLedger is IStewardsLedger {
         Merchant storage merchant = merchants[_merchantId];
 
         uint48 factorRate = merchant.factorForNewSwipes;
-        Require.that(
-            factorRate >= ONE_FACTOR_BPS,
-            _FILE,
-            "Invalid factor rate"
-        );
         Require.that(
             _amount != 0,
             _FILE,
@@ -157,7 +163,7 @@ abstract contract StewardsLedger is IStewardsLedger {
         }
 
         // update merchant
-        merchant.outstandingPrincipal -= uint48(totalPrincipalRepaid);
+        merchant.outstandingPrincipal -= uint64(totalPrincipalRepaid); // @todo safecast
         merchant.totalRepaidAmount += _info.repayAmount;
         merchant.totalPrincipalRepaid += totalPrincipalRepaid;
 
