@@ -184,7 +184,7 @@ async function main<T extends DolomiteNetwork>(): Promise<DryRunOutput<T>> {
   const genericTraderProxyV2Address = await deployContractAndSave(
     'GenericTraderProxyV2',
     [dolomiteRegistry.address, dolomiteMargin.address],
-    getMaxDeploymentVersionNameByDeploymentKey('GenericTraderProxy', 2),
+    getMaxDeploymentVersionNameByDeploymentKey('GenericTraderProxy', 3),
     { GenericTraderProxyV2Lib: genericTraderProxyV2LibAddress },
   );
   const genericTraderProxy = GenericTraderProxyV2__factory.connect(genericTraderProxyV2Address, hhUser1);

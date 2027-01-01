@@ -86,9 +86,7 @@ export async function encodeAddIsolationModeMarket<T extends DolomiteNetwork>(
     [
       unwrapper,
       wrapper,
-      core.borrowPositionRouter,
       core.depositWithdrawalRouter,
-      core.genericTraderRouter,
     ] as BaseContract[]
   )
     .concat(options.additionalConverters ?? [])

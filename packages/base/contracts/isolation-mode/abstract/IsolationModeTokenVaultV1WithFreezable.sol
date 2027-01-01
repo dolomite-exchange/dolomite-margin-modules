@@ -354,6 +354,22 @@ abstract contract IsolationModeTokenVaultV1WithFreezable is
         super._swapExactInputForOutput(_params);
     }
 
+        // @dev This function calls transferIntoPositionWithUnderlyingToken and then emits an event so we use same modifiers
+    function _openMarginPosition(
+        uint256 _fromAccountNumber,
+        uint256 _toAccountNumber,
+        uint256 _borrowMarketId,
+        uint256 _amountWei
+    )
+        internal
+        virtual
+        override
+        _transferIntoPositionWithUnderlyingTokenFreezableValidator
+    {
+        super._openMarginPosition(_fromAccountNumber, _toAccountNumber, _borrowMarketId, _amountWei);
+    }
+
+
     // ==================================================================
     // ======================== Internal Functions ======================
     // ==================================================================

@@ -275,7 +275,6 @@ export async function createGenericTraderProxyV2(core: CoreProtocolType<any>): P
   const libraries = await createGenericTraderProxyV2Lib();
   const artifact = await createArtifactFromBaseWorkspaceIfNotExists('GenericTraderProxyV2', 'proxies');
   return await createContractWithLibraryAndArtifact(artifact, libraries, [
-    Network.ArbitrumOne,
     core.dolomiteRegistry.address,
     core.dolomiteMargin.address,
   ]);

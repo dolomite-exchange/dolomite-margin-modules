@@ -292,6 +292,7 @@ contract GenericTraderProxyV2 is GenericTraderProxyBase, ReentrancyGuard, Author
             actions,
             cache,
             _params.transferCollateralParams,
+            _accountOwner,
             _params.accountNumber,
             transferActionsLength,
             lastMarketId
@@ -363,6 +364,7 @@ contract GenericTraderProxyV2 is GenericTraderProxyBase, ReentrancyGuard, Author
         IDolomiteStructs.ActionArgs[] memory _actions,
         GenericTraderProxyCache memory _cache,
         TransferCollateralParam memory _transferCollateralParam,
+        address _fromAccountOwner,
         uint256 _traderAccountNumber,
         uint256 _transferActionsLength,
         uint256 _lastMarketId
@@ -397,7 +399,7 @@ contract GenericTraderProxyV2 is GenericTraderProxyBase, ReentrancyGuard, Author
                     _transferCollateralParam.transferAmounts[i].marketId,
                     _cache.dolomiteMargin.getAccountWei(
                         IDolomiteStructs.AccountInfo({
-                            owner: msg.sender,
+                            owner: _fromAccountOwner,
                             number: _transferCollateralParam.fromAccountNumber
                         }),
                         _transferCollateralParam.transferAmounts[i].marketId

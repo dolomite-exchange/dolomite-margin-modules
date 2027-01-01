@@ -66,13 +66,12 @@ describe('GenericTraderRouter', () => {
   let otherMarketId2: BigNumber;
 
   before(async () => {
-    core = await setupCoreProtocol(getDefaultCoreProtocolConfig(Network.ArbitrumOne));
+    core = await setupCoreProtocol({
+      blockNumber: 508_516_500,
+      network: Network.ArbitrumOne
+    });
     await disableInterestAccrual(core, core.marketIds.dai);
     await disableInterestAccrual(core, core.marketIds.weth);
-    await createAndUpgradeDolomiteRegistry(core);
-
-    const accountRegistry = await createDolomiteAccountRegistryImplementation();
-    await core.dolomiteAccountRegistryProxy.connect(core.governance).upgradeTo(accountRegistry.address);
 
     otherToken1 = await createTestToken();
     await core.testEcosystem!.testPriceOracle.setPrice(
@@ -381,6 +380,44 @@ describe('GenericTraderRouter', () => {
       await expectProtocolBalance(core, core.hhUser1, borrowAccountNumber, otherMarketId2, outputAmount);
     });
 
+    it('modify position uses existing balance as target amount', async () => {
+      await otherToken1.addBalance(core.hhUser1.address, amountWei);
+      await otherToken1.connect(core.hhUser1).approve(core.dolomiteMargin.address, amountWei);
+      await otherToken2.addBalance(core.hhUser1.address, amountWei);
+      await otherToken2.connect(core.hhUser1).approve(core.dolomiteMargin.address, amountWei);
+      await depositIntoDolomiteMargin(core, core.hhUser1, defaultAccountNumber, otherMarketId1, amountWei);
+      await depositIntoDolomiteMargin(core, core.hhUser1, defaultAccountNumber, otherMarketId2, amountWei);
+
+      const outputAmount = amountWei.div(2);
+      const zapParams = await getSimpleZapParams(otherMarketId1, amountWei, otherMarketId2, outputAmount, core);
+      // should swap amountWei of marketId1 to marketId2 and then transfer ONLY the outputAmount to borrowAccountNumber
+      await traderRouter.swapExactInputForOutputAndModifyPosition(
+        ZERO_BI,
+        {
+          accountNumber: defaultAccountNumber,
+          marketIdsPath: zapParams.marketIdsPath,
+          inputAmountWei: zapParams.inputAmountWei,
+          minOutputAmountWei: zapParams.minOutputAmountWei,
+          tradersPath: zapParams.tradersPath,
+          makerAccounts: zapParams.makerAccounts,
+          transferCollateralParams: {
+            transferAmounts: [{ marketId: otherMarketId2, amountWei: MAX_UINT_256_BI.sub(1) }],
+            fromAccountNumber: defaultAccountNumber,
+            toAccountNumber: borrowAccountNumber,
+          },
+          expiryParams: {
+            expiryTimeDelta: 0,
+            marketId: 0,
+          },
+          userConfig: zapParams.userConfig,
+        }
+      );
+      // should be this
+      await expectProtocolBalance(core, core.hhUser1, defaultAccountNumber, otherMarketId1, ZERO_BI);
+      await expectProtocolBalance(core, core.hhUser1, defaultAccountNumber, otherMarketId2, amountWei);
+      await expectProtocolBalance(core, core.hhUser1, borrowAccountNumber, otherMarketId2, outputAmount);
+    });
+
     it('should work normally to add collateral and swap to iso mode vault', async () => {
       await otherToken1.addBalance(core.hhUser1.address, amountWei);
       await otherToken1.connect(core.hhUser1).approve(core.dolomiteMargin.address, amountWei);
@@ -398,7 +435,7 @@ describe('GenericTraderRouter', () => {
           tradersPath: zapParams.tradersPath,
           makerAccounts: zapParams.makerAccounts,
           transferCollateralParams: {
-            transferAmounts: [{ marketId: otherMarketId2, amountWei: MAX_UINT_256_BI }],
+            transferAmounts: [{ marketId: otherMarketId1, amountWei: amountWei }],
             fromAccountNumber: defaultAccountNumber,
             toAccountNumber: borrowAccountNumber,
           },
