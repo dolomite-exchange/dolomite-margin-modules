@@ -32,6 +32,7 @@ import { IExpiry } from "../interfaces/IExpiry.sol";
 import { ILiquidatorAssetRegistry } from "../interfaces/ILiquidatorAssetRegistry.sol";
 import { ValidationLib } from "../lib/ValidationLib.sol";
 import { IDolomitePriceOracle } from "../protocol/interfaces/IDolomitePriceOracle.sol";
+import { IDolomiteStructs } from "../protocol/interfaces/IDolomiteStructs.sol";
 import { Require } from "../protocol/lib/Require.sol";
 import { IGenericTraderProxyV2 } from "../proxies/interfaces/IGenericTraderProxyV2.sol";
 import { IDepositWithdrawalRouter } from "../routers/interfaces/IDepositWithdrawalRouter.sol";
@@ -59,6 +60,8 @@ contract DolomiteRegistryImplementation is
     bytes32 private constant _DEPOSIT_WITHDRAWAL_ROUTER_SLOT = bytes32(uint256(keccak256("eip1967.proxy.depositWithdrawalRouter")) - 1); // solhint-disable-line max-line-length
     bytes32 private constant _DOLOMITE_ACCOUNT_REGISTRY_SLOT = bytes32(uint256(keccak256("eip1967.proxy.dolomiteAccountRegistry")) - 1); // solhint-disable-line max-line-length
     bytes32 private constant _DOLOMITE_MIGRATOR_SLOT = bytes32(uint256(keccak256("eip1967.proxy.dolomiteMigrator")) - 1); // solhint-disable-line max-line-length
+    bytes32 private constant _DOLOMITE_RAKE_SLOT = bytes32(uint256(keccak256("eip1967.proxy.dolomiteRake")) - 1); // solhint-disable-line max-line-length
+    bytes32 private constant _PARTIAL_LIQUIDATION_THRESHOLD_SLOT = bytes32(uint256(keccak256("eip1967.proxy.partialLiquidationThreshold")) - 1); // solhint-disable-line max-line-length
     bytes32 private constant _EVENT_EMITTER_SLOT = bytes32(uint256(keccak256("eip1967.proxy.eventEmitter")) - 1);
     bytes32 private constant _EXPIRY_SLOT = bytes32(uint256(keccak256("eip1967.proxy.expiry")) - 1); // solhint-disable-line max-line-length
     bytes32 private constant _FEE_AGENT_SLOT = bytes32(uint256(keccak256("eip1967.proxy.feeAgent")) - 1); // solhint-disable-line max-line-length
@@ -72,30 +75,38 @@ contract DolomiteRegistryImplementation is
     bytes32 private constant _TRUSTED_INTERNAL_TRADERS_SLOT = bytes32(uint256(keccak256("eip1967.proxy.trustedInternalTraders")) - 1); // solhint-disable-line max-line-length
     bytes32 private constant _ISOLATION_MODE_STORAGE_SLOT = bytes32(uint256(keccak256("eip1967.proxy.isolationModeStorage")) - 1); // solhint-disable-line max-line-length
 
+    // ===================== Structs =====================
+
+    struct InitializeParams {
+        address borrowPositionProxy;
+        address genericTraderProxy;
+        address expiry;
+        uint256 slippageToleranceForPauseSentinel;
+        address liquidatorAssetRegistry;
+        address eventEmitter;
+        address dolomiteAccountRegistry;
+        address treasury;
+        address dao;
+        address feeAgent;
+        IDolomiteStructs.Decimal dolomiteRake;
+        IDolomiteStructs.Decimal partialLiquidationThreshold;
+    }
+
     // ==================== Constructor ====================
 
-    function initialize(
-        address _borrowPositionProxy,
-        address _genericTraderProxy,
-        address _expiry,
-        uint256 _slippageToleranceForPauseSentinel,
-        address _liquidatorAssetRegistry,
-        address _eventEmitter,
-        address _dolomiteAccountRegistry,
-        address _treasury,
-        address _dao,
-        address _feeAgent
-    ) external initializer {
-        _ownerSetBorrowPositionProxy(_borrowPositionProxy);
-        _ownerSetGenericTraderProxy(_genericTraderProxy);
-        _ownerSetExpiry(_expiry);
-        _ownerSetSlippageToleranceForPauseSentinel(_slippageToleranceForPauseSentinel);
-        _ownerSetLiquidatorAssetRegistry(_liquidatorAssetRegistry);
-        _ownerSetEventEmitter(_eventEmitter);
-        _ownerSetDolomiteAccountRegistry(_dolomiteAccountRegistry);
-        _ownerSetTreasury(_treasury);
-        _ownerSetDao(_dao);
-        _ownerSetFeeAgent(_feeAgent);
+    function initialize(InitializeParams calldata _params) external initializer {
+        _ownerSetBorrowPositionProxy(_params.borrowPositionProxy);
+        _ownerSetGenericTraderProxy(_params.genericTraderProxy);
+        _ownerSetExpiry(_params.expiry);
+        _ownerSetSlippageToleranceForPauseSentinel(_params.slippageToleranceForPauseSentinel);
+        _ownerSetLiquidatorAssetRegistry(_params.liquidatorAssetRegistry);
+        _ownerSetEventEmitter(_params.eventEmitter);
+        _ownerSetDolomiteAccountRegistry(_params.dolomiteAccountRegistry);
+        _ownerSetTreasury(_params.treasury);
+        _ownerSetDao(_params.dao);
+        _ownerSetFeeAgent(_params.feeAgent);
+        _ownerSetDolomiteRake(_params.dolomiteRake);
+        _ownerSetPartialLiquidationThreshold(_params.partialLiquidationThreshold);
     }
 
     // ===================== Functions =====================
@@ -186,6 +197,22 @@ contract DolomiteRegistryImplementation is
     external
     onlyDolomiteMarginOwner(msg.sender) {
         _ownerSetDolomiteMigrator(_dolomiteMigrator);
+    }
+
+    function ownerSetDolomiteRake(
+        IDolomiteStructs.Decimal memory _dolomiteRake
+    )
+    external
+    onlyDolomiteMarginOwner(msg.sender) {
+        _ownerSetDolomiteRake(_dolomiteRake);
+    }
+
+    function ownerSetPartialLiquidationThreshold(
+        IDolomiteStructs.Decimal memory _partialLiquidationThreshold
+    )
+    external
+    onlyDolomiteMarginOwner(msg.sender) {
+        _ownerSetPartialLiquidationThreshold(_partialLiquidationThreshold);
     }
 
     function ownerSetRedstonePriceOracle(
@@ -291,6 +318,14 @@ contract DolomiteRegistryImplementation is
 
     function dolomiteMigrator() public view returns (IDolomiteMigrator) {
         return IDolomiteMigrator(_getAddress(_DOLOMITE_MIGRATOR_SLOT));
+    }
+
+    function dolomiteRake() public view returns (IDolomiteStructs.Decimal memory) {
+        return IDolomiteStructs.Decimal({ value: _getUint256(_DOLOMITE_RAKE_SLOT) });
+    }
+
+    function partialLiquidationThreshold() public view returns (IDolomiteStructs.Decimal memory) {
+        return IDolomiteStructs.Decimal({ value: _getUint256(_PARTIAL_LIQUIDATION_THRESHOLD_SLOT) });
     }
 
     function redstonePriceOracle() public view returns (IDolomitePriceOracle) {
@@ -477,6 +512,32 @@ contract DolomiteRegistryImplementation is
 
         _setAddress(_CHAINLINK_PRICE_ORACLE_SLOT, _chainlinkPriceOracle);
         emit ChainlinkPriceOracleSet(_chainlinkPriceOracle);
+    }
+
+    function _ownerSetDolomiteRake(
+        IDolomiteStructs.Decimal memory _dolomiteRake
+    ) internal {
+        Require.that(
+            _dolomiteRake.value < 1e18,
+            _FILE,
+            "Invalid dolomiteRake"
+        );
+
+        _setUint256(_DOLOMITE_RAKE_SLOT, _dolomiteRake.value);
+        emit DolomiteRakeSet(_dolomiteRake);
+    }
+
+    function _ownerSetPartialLiquidationThreshold(
+        IDolomiteStructs.Decimal memory _partialLiquidationThreshold
+    ) internal {
+        Require.that(
+            _partialLiquidationThreshold.value < 1e18,
+            _FILE,
+            "Invalid threshold"
+        );
+
+        _setUint256(_PARTIAL_LIQUIDATION_THRESHOLD_SLOT, _partialLiquidationThreshold.value);
+        emit PartialLiquidationThresholdSet(_partialLiquidationThreshold);
     }
 
     function _ownerSetDolomiteMigrator(

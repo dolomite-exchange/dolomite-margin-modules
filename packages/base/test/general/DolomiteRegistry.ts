@@ -1,13 +1,14 @@
 import { ZERO_ADDRESS } from '@openzeppelin/upgrades/lib/utils/Addresses';
 import { expect } from 'chai';
 import { DolomiteRegistryImplementation, DolomiteRegistryImplementation__factory } from '../../src/types';
-import { Network } from '../../src/utils/no-deps-constants';
+import { Network, ONE_ETH_BI } from '../../src/utils/no-deps-constants';
 import { revertToSnapshotAndCapture, snapshot } from '../utils';
 import { expectEvent, expectThrow } from '../utils/assertions';
 
 import { CoreProtocolArbitrumOne } from '../utils/core-protocols/core-protocol-arbitrum-one';
 import { createDolomiteRegistryImplementation, createRegistryProxy } from '../utils/dolomite';
 import { setupCoreProtocol } from '../utils/setup';
+import { parseEther } from 'ethers/lib/utils';
 
 const OTHER_ADDRESS = '0x1234567812345678123456781234567812345678';
 
@@ -20,21 +21,24 @@ describe('DolomiteRegistryImplementation', () => {
 
   before(async () => {
     core = await setupCoreProtocol({
-      blockNumber: 274_000_000,
+      blockNumber: 534_500_000,
       network: Network.ArbitrumOne,
     });
     implementation = await createDolomiteRegistryImplementation();
-    const calldata = await implementation.populateTransaction.initialize(
-      core.borrowPositionProxyV2.address,
-      core.genericTraderProxy.address,
-      core.expiry.address,
-      core.constants.slippageToleranceForPauseSentinel,
-      core.liquidatorAssetRegistry.address,
-      core.eventEmitterRegistryProxy.address,
-      core.dolomiteAccountRegistry.address,
-      core.gnosisSafeAddress,
-      core.governanceAddress,
-    );
+    const calldata = await implementation.populateTransaction.initialize({
+      borrowPositionProxy: core.borrowPositionProxyV2.address,
+      genericTraderProxy: core.genericTraderProxy.address,
+      expiry: core.expiry.address,
+      slippageToleranceForPauseSentinel: core.constants.slippageToleranceForPauseSentinel,
+      liquidatorAssetRegistry: core.liquidatorAssetRegistry.address,
+      eventEmitter: core.eventEmitterRegistryProxy.address,
+      dolomiteAccountRegistry: core.dolomiteAccountRegistry.address,
+      treasury: core.gnosisSafeAddress,
+      dao: core.governanceAddress,
+      feeAgent: core.hhUser4.address,
+      dolomiteRake: { value: parseEther('0.10') },
+      partialLiquidationThreshold: { value: parseEther('0.95') },
+    });
     const registryProxy = await createRegistryProxy(implementation.address, calldata.data!, core);
     registry = DolomiteRegistryImplementation__factory.connect(registryProxy.address, core.governance);
 
@@ -47,6 +51,7 @@ describe('DolomiteRegistryImplementation', () => {
 
   describe('#initialize', () => {
     it('should initialize variables properly', async () => {
+      expect(await registry.borrowPositionProxy()).to.equal(core.borrowPositionProxyV2.address);
       expect(await registry.genericTraderProxy()).to.equal(core.genericTraderProxy.address);
       expect(await registry.expiry()).to.equal(core.expiry.address);
       expect(await registry.slippageToleranceForPauseSentinel()).to.equal(
@@ -54,21 +59,30 @@ describe('DolomiteRegistryImplementation', () => {
       );
       expect(await registry.liquidatorAssetRegistry()).to.equal(core.liquidatorAssetRegistry.address);
       expect(await registry.eventEmitter()).to.equal(core.eventEmitterRegistryProxy.address);
+      expect(await registry.dolomiteAccountRegistry()).to.equal(core.dolomiteAccountRegistry.address);
+      expect(await registry.treasury()).to.equal(core.gnosisSafeAddress);
+      expect(await registry.dao()).to.equal(core.governanceAddress);
+      expect(await registry.feeAgent()).to.equal(core.hhUser4.address);
+      expect((await registry.dolomiteRake()).value).to.equal(parseEther('0.10'));
+      expect((await registry.partialLiquidationThreshold()).value).to.equal(parseEther('0.95'));
     });
 
     it('should fail to initialize if already initialized', async () => {
       await expectThrow(
-        registry.initialize(
-          core.borrowPositionProxyV2.address,
-          core.genericTraderProxy.address,
-          core.expiry.address,
-          core.constants.slippageToleranceForPauseSentinel,
-          core.liquidatorAssetRegistry.address,
-          core.eventEmitterRegistryProxy.address,
-          core.dolomiteAccountRegistry.address,
-          core.gnosisSafeAddress,
-          core.governanceAddress,
-        ),
+        registry.initialize({
+          borrowPositionProxy: core.borrowPositionProxyV2.address,
+          genericTraderProxy: core.genericTraderProxy.address,
+          expiry: core.expiry.address,
+          slippageToleranceForPauseSentinel: core.constants.slippageToleranceForPauseSentinel,
+          liquidatorAssetRegistry: core.liquidatorAssetRegistry.address,
+          eventEmitter: core.eventEmitterRegistryProxy.address,
+          dolomiteAccountRegistry: core.dolomiteAccountRegistry.address,
+          treasury: core.gnosisSafeAddress,
+          dao: core.governanceAddress,
+          feeAgent: core.hhUser4.address,
+          dolomiteRake: { value: parseEther('0.10') },
+          partialLiquidationThreshold: { value: parseEther('0.95') },
+        }),
         'Initializable: contract is already initialized',
       );
     });
@@ -188,7 +202,7 @@ describe('DolomiteRegistryImplementation', () => {
 
   describe('#ownerSetFeeAgent', () => {
     it('should work normally', async () => {
-      expect(await registry.feeAgent()).to.equal(ZERO_ADDRESS);
+      expect(await registry.feeAgent()).to.equal(core.hhUser4.address);
       const result = await registry.connect(core.governance).ownerSetFeeAgent(OTHER_ADDRESS);
       await expectEvent(registry, result, 'FeeAgentSet', {
         _feeAgent: OTHER_ADDRESS,
@@ -342,6 +356,56 @@ describe('DolomiteRegistryImplementation', () => {
       await expectThrow(
         registry.connect(core.governance).ownerSetDolomiteMigrator(ZERO_ADDRESS),
         'DolomiteRegistryImplementation: Invalid dolomiteMigrator',
+      );
+    });
+  });
+
+  describe('#ownerSetDolomiteRake', () => {
+    it('should work normally', async () => {
+      const rake = parseEther('.1');
+      const result = await registry.connect(core.governance).ownerSetDolomiteRake({ value: rake });
+      await expectEvent(registry, result, 'DolomiteRakeSet', {
+        _dolomiteRake: { value: rake },
+      });
+      expect((await registry.dolomiteRake()).value).to.equal(rake);
+    });
+
+    it('should fail if dolomiteRake is invalid', async () => {
+      await expectThrow(
+        registry.connect(core.governance).ownerSetDolomiteRake({ value: ONE_ETH_BI }),
+        'DolomiteRegistryImplementation: Invalid dolomiteRake',
+      );
+    });
+
+    it('should fail when not called by owner', async () => {
+      await expectThrow(
+        registry.connect(core.hhUser1).ownerSetDolomiteRake({ value: parseEther('.1') }),
+        `OnlyDolomiteMargin: Caller is not owner of Dolomite <${core.hhUser1.address.toLowerCase()}>`,
+      );
+    });
+  });
+
+  describe('#ownerSetPartialLiquidationThreshold', () => {
+    it('should work normally', async () => {
+      const threshold = parseEther('.95')
+      const result = await registry.connect(core.governance).ownerSetPartialLiquidationThreshold({ value: threshold });
+      await expectEvent(registry, result, 'PartialLiquidationThresholdSet', {
+        _partialLiquidationThreshold: { value: threshold },
+      });
+      expect((await registry.partialLiquidationThreshold()).value).to.equal(threshold);
+    });
+
+    it('should fail if partialLiquidationThreshold is invalid', async () => {
+      await expectThrow(
+        registry.connect(core.governance).ownerSetPartialLiquidationThreshold({ value: ONE_ETH_BI}),
+        'DolomiteRegistryImplementation: Invalid threshold',
+      );
+    });
+
+    it('should fail when not called by owner', async () => {
+      await expectThrow(
+        registry.connect(core.hhUser1).ownerSetPartialLiquidationThreshold({ value: parseEther('.95') }),
+        `OnlyDolomiteMargin: Caller is not owner of Dolomite <${core.hhUser1.address.toLowerCase()}>`,
       );
     });
   });
